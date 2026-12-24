@@ -31,9 +31,14 @@ import {
 
 const CLAVE_ULTIMO_RESPALDO = 'perfumescontrol_ultimo_respaldo_iso';
 const CLAVE_ULTIMO_PRE_RESTORE = 'perfumescontrol_ultimo_pre_restore';
+const CLAVE_ULTIMO_RESPALDO_NOMBRE = 'perfumescontrol_ultimo_respaldo_nombre';
+const RUTA_ULTIMO_RESPALDO = 'respaldos/ultimo.pcbak';
 
 @Injectable({ providedIn: 'root' })
 export class BackupService {
+  private ultimoRespaldoTexto: string | null = null;
+  private ultimoRespaldoNombre: string | null = null;
+
   constructor(
     private database: DatabaseService,
     private identidad: AppIdentityService
@@ -155,6 +160,23 @@ export class BackupService {
         throw new Error(
           `Conteos inconsistentes en ${nombre}: counts vs filas.`
         );
+      }
+    }
+
+    const ajustes = payload.tables.ajustes_precio;
+    if (ajustes.length > 1) {
+      throw new Error('El respaldo de precios base tiene más de una configuración.');
+    }
+    if (ajustes.length === 1) {
+      const fila = ajustes[0]!;
+      const costo = Number(fila['costo_base_centavos']);
+      const precio = Number(fila['precio_base_centavos']);
+      if (
+        Number(fila['id']) !== 1 ||
+        !Number.isSafeInteger(costo) || costo <= 0 ||
+        !Number.isSafeInteger(precio) || precio < 0
+      ) {
+        throw new Error('La configuración de precios base del respaldo no es válida.');
       }
     }
 
@@ -285,19 +307,22 @@ export class BackupService {
   }
 
   /**
-   * En Android/iOS: escribe en caché y abre el menú nativo Compartir.
-   * En web: File System Access API o descarga del navegador.
+   * Crea el archivo y lo deja listo para compartir.
+   * En Android queda en la caché de la app. En web se descarga.
    */
   async guardarArchivoRespaldo(
     archivo: RespaldoCifradoArchivo,
     nombreArchivo: string
-  ): Promise<{ modo: 'nativo-compartir' | 'web-guardar' }> {
+  ): Promise<{ modo: 'nativo-listo' | 'web-guardar' }> {
     const texto = JSON.stringify(archivo, null, 2);
+    this.ultimoRespaldoTexto = texto;
+    this.ultimoRespaldoNombre = nombreArchivo;
+    this.registrarUltimoRespaldoNombre(nombreArchivo);
 
     if (Capacitor.isNativePlatform()) {
-      await this.compartirRespaldoNativo(texto, nombreArchivo);
+      await this.escribirRespaldoCache(texto, nombreArchivo);
       this.registrarUltimoRespaldo(archivo.createdAt);
-      return { modo: 'nativo-compartir' };
+      return { modo: 'nativo-listo' };
     }
 
     await this.guardarRespaldoWeb(texto, nombreArchivo);
@@ -305,18 +330,122 @@ export class BackupService {
     return { modo: 'web-guardar' };
   }
 
-  private async compartirRespaldoNativo(
-    texto: string,
-    nombreArchivo: string
-  ): Promise<void> {
-    const rutaCache = `respaldos/${nombreArchivo}`;
+  get hayRespaldoParaCompartir(): boolean {
+    return !!this.ultimoRespaldoTexto && !!this.ultimoRespaldoNombre;
+  }
+
+  async hayRespaldoGuardado(): Promise<boolean> {
+    return !!(await this.obtenerTextoUltimoRespaldo());
+  }
+
+  /**
+   * Abre el menú para enviar el último respaldo, incluido WhatsApp.
+   * En web, si el navegador no comparte archivos, lo descarga de nuevo.
+   */
+  async compartirUltimoRespaldo(): Promise<'compartido' | 'descargado'> {
+    const texto = await this.obtenerTextoUltimoRespaldo();
+    const nombre = this.ultimoRespaldoNombre || this.obtenerNombreUltimoRespaldo();
+    if (!texto || !nombre) {
+      throw new Error('Primero crea un respaldo.');
+    }
+
+    if (Capacitor.isNativePlatform()) {
+      await this.compartirRespaldoNativo(texto, nombre, 'Enviar respaldo por WhatsApp');
+      return 'compartido';
+    }
+
+    const archivo = new File([texto], nombre, { type: 'application/json' });
+    const nav = navigator as Navigator & {
+      canShare?: (data: ShareData) => boolean;
+      share?: (data: ShareData) => Promise<void>;
+    };
+    if (typeof nav.share === 'function' && nav.canShare?.({ files: [archivo] })) {
+      try {
+        await nav.share({
+          files: [archivo],
+          title: 'Respaldo PerfumesControl',
+          text: nombre
+        });
+        return 'compartido';
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          throw new Error('Envío cancelado.');
+        }
+      }
+    }
+
+    await this.guardarRespaldoWeb(texto, nombre);
+    return 'descargado';
+  }
+
+  private registrarUltimoRespaldoNombre(nombre: string): void {
+    try {
+      localStorage.setItem(CLAVE_ULTIMO_RESPALDO_NOMBRE, nombre);
+    } catch {
+      // no bloquear
+    }
+  }
+
+  private obtenerNombreUltimoRespaldo(): string | null {
+    try {
+      return localStorage.getItem(CLAVE_ULTIMO_RESPALDO_NOMBRE);
+    } catch {
+      return null;
+    }
+  }
+
+  private async escribirRespaldoCache(texto: string, nombreArchivo: string): Promise<void> {
     await Filesystem.writeFile({
-      path: rutaCache,
+      path: `respaldos/${nombreArchivo}`,
       data: texto,
       directory: Directory.Cache,
       encoding: Encoding.UTF8,
       recursive: true
     });
+    await Filesystem.writeFile({
+      path: RUTA_ULTIMO_RESPALDO,
+      data: texto,
+      directory: Directory.Cache,
+      encoding: Encoding.UTF8,
+      recursive: true
+    });
+  }
+
+  private async obtenerTextoUltimoRespaldo(): Promise<string | null> {
+    if (this.ultimoRespaldoTexto) {
+      return this.ultimoRespaldoTexto;
+    }
+    if (!Capacitor.isNativePlatform()) {
+      return null;
+    }
+    try {
+      const leido = await Filesystem.readFile({
+        path: RUTA_ULTIMO_RESPALDO,
+        directory: Directory.Cache,
+        encoding: Encoding.UTF8
+      });
+      const contenido =
+        typeof leido.data === 'string'
+          ? leido.data
+          : new TextDecoder().decode(leido.data as unknown as ArrayBuffer);
+      if (!contenido?.trim()) {
+        return null;
+      }
+      this.ultimoRespaldoTexto = contenido;
+      this.ultimoRespaldoNombre = this.obtenerNombreUltimoRespaldo() || 'PerfumesControl-respaldo.pcbak';
+      return contenido;
+    } catch {
+      return null;
+    }
+  }
+
+  private async compartirRespaldoNativo(
+    texto: string,
+    nombreArchivo: string,
+    dialogTitle = 'Guardar o enviar respaldo'
+  ): Promise<void> {
+    await this.escribirRespaldoCache(texto, nombreArchivo);
+    const rutaCache = `respaldos/${nombreArchivo}`;
 
     const { uri } = await Filesystem.getUri({
       path: rutaCache,
@@ -335,7 +464,7 @@ export class BackupService {
       title: 'Respaldo PerfumesControl',
       text: nombreArchivo,
       files: [uri],
-      dialogTitle: 'Guardar o enviar respaldo'
+      dialogTitle
     });
   }
 
@@ -476,7 +605,7 @@ export class BackupService {
     nombreArchivo: string;
     counts: ConteosRespaldo;
     createdAt: string;
-    modo: 'nativo-compartir' | 'web-guardar';
+    modo: 'nativo-listo' | 'web-guardar';
   }> {
     const { archivo, payload, nombreArchivo } =
       await this.crearArchivoCifrado(password);
@@ -578,9 +707,14 @@ export class BackupService {
         'Hay ventas sin consumos FIFO; revisa el origen del respaldo.'
       );
     }
-    if (payload.formatVersion < BACKUP_FORMAT_VERSION) {
+    if (payload.formatVersion < 2) {
       advertencias.push(
         'Respaldo v1: se completarán vacías las tablas de encargos, códigos y ruleta.'
+      );
+    }
+    if (payload.formatVersion < 3) {
+      advertencias.push(
+        'Respaldo anterior a v3: si no trae precios base, se usan $137 y $280 sin recalcular ventas ni costos FIFO.'
       );
     }
     if (this.identidad.esRestoreTest) {
@@ -637,14 +771,6 @@ export class BackupService {
       archivo,
       `PRE-RESTORE-${nombreArchivo}`
     );
-
-    if (Capacitor.isNativePlatform()) {
-      try {
-        await this.compartirUltimoPreRestore();
-      } catch {
-        // La copia ya está verificada en Directory.Data.
-      }
-    }
 
     await this.database.restaurarDesdePayload(payload);
 

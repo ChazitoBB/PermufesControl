@@ -1,0 +1,220 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="rutaInventario" text="Inventario"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Registrar perfume</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <div class="contenedor inv-pagina">
+    <div class="encabezado inv-encabezado">
+      <p class="subtitulo">Inventario</p>
+      <h1>{{ mostrarEspecial ? 'Perfume especial' : 'Registrar perfume' }}</h1>
+      <p>Agrega nuevos perfumes al catálogo.</p>
+    </div>
+
+    <p class="error" *ngIf="errorCarga">{{ errorCarga }}</p>
+    <div class="pc-loading" *ngIf="cargando">
+      <span class="pc-spinner" aria-hidden="true"></span>
+      <p>Cargando inventario...</p>
+    </div>
+
+    <p class="mensaje" *ngIf="mensaje">
+      <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+      {{ mensaje }}
+    </p>
+
+    <button type="button" class="secundario inv-especial-arriba"
+      *ngIf="!mostrarEspecial"
+      animate.enter="pc-panel-entra" animate.leave="pc-panel-sale"
+      [disabled]="cargando || !!errorCarga"
+      (click)="abrirEspecial()">
+      <ion-icon name="sparkles-outline" aria-hidden="true"></ion-icon>
+      Agregar perfume especial
+    </button>
+
+    <form *ngIf="!mostrarEspecial" class="formulario inv-formulario" animate.enter="pc-panel-entra" animate.leave="pc-panel-sale" (ngSubmit)="guardarProducto()">
+      <div class="inv-form-cabeza">
+        <h2>Nuevo perfume</h2>
+        <span class="inv-fecha-fija">{{ fechaVisible }}</span>
+      </div>
+
+      <div class="inv-alta-nombre">
+        <div>
+          <label for="nombre">Nombre o referencia</label>
+          <input id="nombre" name="nombre" type="text" maxlength="100"
+            placeholder="Ej. Perfume clásico" [(ngModel)]="nombre" required />
+        </div>
+        <button type="button" class="inv-switch inv-switch-compacto"
+          [class.hombre]="genero === 'hombre'"
+          [class.mujer]="genero === 'mujer'"
+          [class.cambiando]="pulsoGeneroAlta"
+          [attr.aria-label]="'Género ' + (genero === 'mujer' ? 'Mujer' : 'Hombre') + '. Toca para cambiar.'"
+          (click)="alternarGenero()">
+          <small>Género</small>
+          <strong>{{ genero === 'mujer' ? 'Mujer' : 'Hombre' }}</strong>
+        </button>
+      </div>
+
+      <div class="inv-fila-costos">
+        <div>
+          <label for="mililitros">Presentación</label>
+          <select id="mililitros" name="mililitros"
+            [ngModel]="mililitros" (ngModelChange)="cambiarPresentacion($event)">
+            <option [ngValue]="60">60 ml</option>
+            <option [ngValue]="120">120 ml</option>
+          </select>
+        </div>
+        <div>
+          <label for="costo">Costo ($)</label>
+          <input id="costo" name="costo" type="text" inputmode="decimal"
+            placeholder="Ej. 137" [(ngModel)]="costo" required />
+        </div>
+        <div>
+          <label for="precio">Precio ($)</label>
+          <input id="precio" name="precio" type="text" inputmode="decimal"
+            placeholder="Ej. 280" [(ngModel)]="precio" required />
+        </div>
+      </div>
+      <div class="dos-columnas">
+        <div>
+          <label for="cantidad">Cantidad</label>
+          <input id="cantidad" name="cantidad" type="number" min="0" step="1"
+            [(ngModel)]="cantidad" required />
+        </div>
+        <div>
+          <label for="concentrado-alta">Concentrado</label>
+          <input id="concentrado-alta" name="concentradoAlta" type="text"
+            [value]="concentradoBase" readonly />
+        </div>
+      </div>
+      <div class="inv-impacto" *ngIf="cantidadNumero > 0">
+        <div>
+          <small>Costo</small>
+          <strong>{{ formatoMXN(costoEntrada) }}</strong>
+        </div>
+        <div>
+          <small>Ingreso</small>
+          <strong>{{ formatoMXN(ingresoEntrada) }}</strong>
+        </div>
+        <div>
+          <small>Ganancia</small>
+          <strong [class.positivo]="gananciaEntrada >= 0" [class.inv-negativo]="gananciaEntrada < 0">
+            {{ formatoMXN(gananciaEntrada) }}
+          </strong>
+        </div>
+      </div>
+
+      <p class="error" *ngIf="error">{{ error }}</p>
+      <div class="inv-alta-acciones">
+        <button type="button" class="btn-cancelar" (click)="cancelarFormulario()">
+          Cancelar
+        </button>
+        <button type="submit" class="btn-principal"
+          [disabled]="guardando || cargando || !!errorCarga">
+          {{ guardando ? 'Guardando...' : (cantidadNumero > 0 ? 'Guardar perfume y entrada' : 'Guardar perfume') }}
+        </button>
+      </div>
+    </form>
+
+    <form *ngIf="mostrarEspecial" class="formulario inv-formulario" animate.enter="pc-panel-entra" animate.leave="pc-panel-sale" (ngSubmit)="guardarEspecial()">
+      <div class="inv-form-cabeza">
+        <h2>Perfume especial</h2>
+        <span class="inv-fecha-fija">{{ fechaVisible }}</span>
+      </div>
+      <p class="ayuda">Los valores iniciales se pueden editar. Este perfume conserva su propio precio.</p>
+
+      <label for="nombre-especial">Nombre</label>
+      <input id="nombre-especial" name="nombreEspecial" type="text" maxlength="100"
+        [(ngModel)]="nombreEspecial" required />
+
+      <div class="inv-switches inv-switches-compactos">
+        <button type="button" class="inv-switch inv-switch-compacto"
+          [class.hombre]="generoEspecial === 'hombre'"
+          [class.mujer]="generoEspecial === 'mujer'"
+          [class.cambiando]="pulsoGenero"
+          [attr.aria-label]="'Género ' + (generoEspecial === 'mujer' ? 'Mujer' : 'Hombre') + '. Toca para cambiar.'"
+          (click)="alternarGeneroEspecial()">
+          <small>Género</small>
+          <strong>{{ generoEspecial === 'mujer' ? 'Mujer' : 'Hombre' }}</strong>
+        </button>
+        <button type="button" class="inv-switch inv-switch-compacto"
+          [class.clasico]="tipoEspecial === 'clasico'"
+          [class.arabe]="tipoEspecial === 'arabe'"
+          [class.cambiando]="pulsoTipo"
+          [attr.aria-label]="'Tipo ' + (tipoEspecial === 'arabe' ? 'Árabe' : 'Clásico') + '. Toca para cambiar.'"
+          (click)="alternarTipoEspecial()">
+          <small>Tipo</small>
+          <strong>{{ tipoEspecial === 'arabe' ? 'Árabe' : 'Clásico' }}</strong>
+        </button>
+      </div>
+
+      <div class="inv-fila-costos">
+        <div>
+          <label for="ml-especial">Presentación</label>
+          <select id="ml-especial" name="mililitrosEspecial" [(ngModel)]="mililitrosEspecial">
+            <option [ngValue]="60">60 ml</option>
+            <option [ngValue]="120">120 ml</option>
+          </select>
+        </div>
+        <div>
+          <label for="costo-especial">Costo ($)</label>
+          <input id="costo-especial" name="costoEspecial" type="text" inputmode="decimal"
+            [(ngModel)]="costoEspecial" required />
+        </div>
+        <div>
+          <label for="precio-especial">Precio ($)</label>
+          <input id="precio-especial" name="precioEspecial" type="text" inputmode="decimal"
+            [(ngModel)]="precioEspecial" required />
+        </div>
+      </div>
+
+      <div class="dos-columnas">
+        <div>
+          <label for="piezas-especial">Cantidad</label>
+          <input id="piezas-especial" name="piezasEspecial" type="number" min="1" step="1"
+            [(ngModel)]="piezasEspecial" required />
+        </div>
+        <div>
+          <label for="conc-especial">Concentrado</label>
+          <input id="conc-especial" name="concentracionEspecial" type="text" maxlength="40"
+            [(ngModel)]="concentracionEspecial" />
+        </div>
+      </div>
+
+      <div class="inv-impacto">
+        <div>
+          <small>Costo</small>
+          <strong>{{ formatoMXN(costoEspecialEntrada) }}</strong>
+        </div>
+        <div>
+          <small>Ingreso</small>
+          <strong>{{ formatoMXN(ingresoEspecialEntrada) }}</strong>
+        </div>
+        <div>
+          <small>Ganancia</small>
+          <strong [class.positivo]="gananciaEspecialEntrada >= 0" [class.inv-negativo]="gananciaEspecialEntrada < 0">
+            {{ formatoMXN(gananciaEspecialEntrada) }}
+          </strong>
+        </div>
+      </div>
+
+      <p class="error" *ngIf="errorEspecial">{{ errorEspecial }}</p>
+      <div class="inv-alta-acciones">
+        <button type="button" class="btn-cancelar" (click)="cancelarEspecial()">
+          Cancelar
+        </button>
+        <button type="submit" class="btn-principal" [disabled]="guardandoEspecial">
+          {{ guardandoEspecial ? 'Guardando...' : 'Registrar especial y compra' }}
+        </button>
+      </div>
+    </form>
+
+    <button type="button" class="btn-cancelar" (click)="volverInventario()">
+      <ion-icon name="arrow-back-outline" aria-hidden="true"></ion-icon>
+      Volver a Inventario
+    </button>
+  </div>
+</ion-content>

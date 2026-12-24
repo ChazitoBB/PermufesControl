@@ -1,0 +1,299 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="rutaInventario" text="Inventario"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Ver stock</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <div class="contenedor inv-pagina">
+    <div class="encabezado inv-encabezado">
+      <p class="subtitulo">Inventario</p>
+      <h1>Ver stock</h1>
+      <p>Consulta tus existencias.</p>
+    </div>
+
+    <p class="error" *ngIf="errorCarga">{{ errorCarga }}</p>
+    <p class="mensaje" *ngIf="mensaje">
+      <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+      {{ mensaje }}
+    </p>
+    <div class="pc-loading" *ngIf="cargando">
+      <span class="pc-spinner" aria-hidden="true"></span>
+      <p>Cargando inventario...</p>
+    </div>
+
+    <ng-container *ngIf="!cargando && !errorCarga">
+      <label class="inv-oculto" for="buscar-stock">Buscar por nombre o referencia</label>
+      <div class="buscador inv-buscador">
+        <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+        <input id="buscar-stock" name="busqueda" type="search"
+          placeholder="Buscar por nombre o referencia"
+          [(ngModel)]="busqueda" autocomplete="off" />
+      </div>
+
+      <div class="pc-chips inv-filtros" role="tablist" aria-label="Género">
+        <button type="button" class="pc-chip" role="tab" [class.activo]="filtroGenero === ''"
+          [attr.aria-selected]="filtroGenero === ''"
+          (click)="filtroGenero = ''">Todos</button>
+        <button type="button" class="pc-chip" role="tab" [class.activo]="filtroGenero === 'hombre'"
+          [attr.aria-selected]="filtroGenero === 'hombre'"
+          (click)="filtroGenero = 'hombre'">Hombre</button>
+        <button type="button" class="pc-chip" role="tab" [class.activo]="filtroGenero === 'mujer'"
+          [attr.aria-selected]="filtroGenero === 'mujer'"
+          (click)="filtroGenero = 'mujer'">Mujer</button>
+        <button type="button" class="pc-chip" role="tab" [class.activo]="filtroGenero === 'sin_clasificar'"
+          [attr.aria-selected]="filtroGenero === 'sin_clasificar'"
+          (click)="filtroGenero = 'sin_clasificar'">Sin clasificar</button>
+      </div>
+
+      <div class="lista-header inv-lista-header">
+        <h2>Perfumes registrados</h2>
+        <span>{{ productos.length }}</span>
+      </div>
+      <p class="ayuda inv-resultado" *ngIf="productosVisibles.length !== productos.length">
+        Mostrando {{ productosVisibles.length }} de {{ productos.length }}
+      </p>
+
+      <div class="vacio" *ngIf="productos.length === 0">
+        <ion-icon name="cube-outline" aria-hidden="true"></ion-icon>
+        <h3>Sin perfumes</h3>
+        <p>Agrega el primero para registrar compras.</p>
+        <a class="btn-principal" routerLink="/tabs/tab3/registrar">Registrar perfume</a>
+      </div>
+
+      <div class="vacio" *ngIf="productos.length > 0 && productosVisibles.length === 0">
+        <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+        <h3>Sin resultados</h3>
+        <p>Ningún perfume coincide con esa búsqueda o filtro.</p>
+      </div>
+
+      <p class="leyenda-genero inv-leyenda-stock" *ngIf="productosVisibles.length > 0">
+        <span><i class="punto mujer" aria-hidden="true"></i> Mujer</span>
+        <span><i class="punto hombre" aria-hidden="true"></i> Hombre</span>
+        <span><i class="punto arabe" aria-hidden="true"></i> Árabe</span>
+      </p>
+
+      <div class="inv-stock-lista inv-stock-rejilla" *ngIf="productosVisibles.length > 0">
+        <div class="inv-stock-card"
+          *ngFor="let producto of productosVisibles"
+          [class.mujer]="producto.categoria === 'mujer'"
+          [class.hombre]="producto.categoria === 'hombre'"
+          [class.arabe]="esArabe(producto)"
+          [class.sin-stock]="obtenerUnidades(producto.id) === 0">
+          <button type="button" class="inv-stock-abrir"
+            (click)="abrirDetalle(producto)"
+            [attr.aria-label]="'Ver ' + producto.nombre + (esArabe(producto) ? ', árabe' : '')">
+            <strong>{{ producto.nombre }}</strong>
+            <span class="inv-stock-meta">
+              <span>{{ producto.mililitros }} ml</span>
+              <span class="inv-stock-genero">{{ etiquetaCorta(producto.categoria) }}</span>
+              <span class="inv-stock-arabe" *ngIf="esArabe(producto)">Árabe</span>
+            </span>
+            <span class="inv-stock-uds" [class.cero]="obtenerUnidades(producto.id) === 0">
+              {{ obtenerUnidades(producto.id) === 0 ? 'Sin stock' : obtenerUnidades(producto.id) + ' uds.' }}
+            </span>
+          </button>
+          <div class="inv-stock-acciones">
+            <button type="button" class="inv-reponer"
+              [class.destacado]="obtenerUnidades(producto.id) === 0"
+              (click)="registrarCompra(producto)"
+              [attr.aria-label]="'Registrar existencias de ' + producto.nombre">
+              <ion-icon name="add-outline" aria-hidden="true"></ion-icon>
+              Registrar
+            </button>
+          </div>
+        </div>
+      </div>
+    </ng-container>
+
+    <button type="button" class="btn-cancelar" (click)="volverInventario()">
+      <ion-icon name="arrow-back-outline" aria-hidden="true"></ion-icon>
+      Volver a Inventario
+    </button>
+
+    <div class="pc-overlay ficha" *ngIf="productoDetalle as detalle" animate.enter="pc-overlay-entra" animate.leave="pc-overlay-sale" (click)="cerrarDetalle()">
+      <div class="pc-modal ficha" role="dialog" aria-modal="true"
+        [attr.aria-label]="detalle.nombre"
+        [class.mujer]="detalle.categoria === 'mujer'"
+        [class.hombre]="detalle.categoria === 'hombre'"
+        [class.arabe]="esArabe(detalle)"
+        (click)="$event.stopPropagation()">
+        <div class="ficha-cabeza">
+          <button type="button" class="ficha-cerrar" (click)="cerrarDetalle()" aria-label="Cerrar">
+            <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
+          </button>
+          <div class="producto-header">
+            <h3>{{ detalle.nombre }}</h3>
+            <span class="presentacion">{{ detalle.mililitros }} ml</span>
+          </div>
+        </div>
+
+        <div class="ficha-cuerpo">
+          <div class="ficha-meta">
+            <span>
+              {{ etiquetaCategoria(detalle.categoria) }}
+              · {{ etiquetaTipoProducto(detalle.tipo_producto, detalle.condicion_especial) }}
+            </span>
+            <span *ngIf="detalle.tipo_producto !== 'especial' && detalle.sigue_tarifa_general === 1">
+              Tarifa general
+            </span>
+            <span *ngIf="detalle.tipo_producto !== 'especial' && detalle.sigue_tarifa_general !== 1">
+              Precio individual
+            </span>
+          </div>
+          <p class="ayuda" *ngIf="detalle.concentracion">Concentración: {{ detalle.concentracion }}</p>
+
+          <div class="precios">
+            <div>
+              <small>Costo de referencia</small>
+              <strong>{{ formatoMXN(detalle.costo_referencia_centavos) }}</strong>
+            </div>
+            <div>
+              <small>Precio de venta</small>
+              <strong>{{ formatoMXN(detalle.precio_venta_centavos) }}</strong>
+            </div>
+          </div>
+
+          <div class="ficha-pie">
+            <div>
+              <small>Ganancia estimada</small>
+              <strong class="positivo">
+                {{ formatoMXN(detalle.precio_venta_centavos - detalle.costo_referencia_centavos) }}
+              </strong>
+            </div>
+            <div>
+              <small>Stock</small>
+              <strong [class.positivo]="obtenerUnidades(detalle.id) > 0"
+                      [class.saldo-pendiente]="obtenerUnidades(detalle.id) === 0">
+                {{ obtenerUnidades(detalle.id) }}
+              </strong>
+            </div>
+          </div>
+
+          <button type="button" class="btn-compra" (click)="abrirEditar(detalle)">
+            <ion-icon name="create-outline" aria-hidden="true"></ion-icon>
+            Editar
+          </button>
+          <button type="button" class="btn-compra" (click)="registrarCompra(detalle)">
+            <ion-icon name="refresh-outline" aria-hidden="true"></ion-icon>
+            Registrar
+          </button>
+          <button type="button" class="btn-cancelar" (click)="verMovimientos(detalle)">
+            <ion-icon name="time-outline" aria-hidden="true"></ion-icon>
+            Ver movimientos
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="pc-overlay edicion" *ngIf="productoEditar as editando" animate.enter="pc-overlay-entra" animate.leave="pc-overlay-sale" (click)="cerrarEditar()">
+      <form class="pc-modal inv-reponer-modal inv-editar-modal formulario-compra" role="dialog" aria-modal="true"
+        [attr.aria-label]="'Editar ' + editando.nombre"
+        (click)="$event.stopPropagation()"
+        (ngSubmit)="guardarEdicion()">
+        <h2>Editar perfume</h2>
+        <p class="ayuda">Corrige los datos del catálogo. El stock y las compras ya registradas no cambian.</p>
+
+        <label for="editar-nombre">Nombre o referencia</label>
+        <input id="editar-nombre" name="nombreEditar" type="text" maxlength="100"
+          [(ngModel)]="nombreEditar" required />
+
+        <span class="pc-kicker">Género</span>
+        <div class="pc-opciones" role="radiogroup" aria-label="Género">
+          <button type="button" class="pc-opcion" role="radio"
+            [class.activo]="generoEditar === 'hombre'"
+            [attr.aria-checked]="generoEditar === 'hombre'"
+            (click)="generoEditar = 'hombre'">Hombre</button>
+          <button type="button" class="pc-opcion" role="radio"
+            [class.activo]="generoEditar === 'mujer'"
+            [attr.aria-checked]="generoEditar === 'mujer'"
+            (click)="generoEditar = 'mujer'">Mujer</button>
+          <button type="button" class="pc-opcion" role="radio"
+            *ngIf="editando.tipo_producto !== 'especial'"
+            [class.activo]="generoEditar === 'sin_clasificar'"
+            [attr.aria-checked]="generoEditar === 'sin_clasificar'"
+            (click)="generoEditar = 'sin_clasificar'">Sin clasificar</button>
+        </div>
+
+        <label for="editar-ml">Presentación</label>
+        <select id="editar-ml" name="mililitrosEditar" [(ngModel)]="mililitrosEditar">
+          <option [ngValue]="60">60 ml</option>
+          <option [ngValue]="120">120 ml</option>
+        </select>
+
+        <ng-container *ngIf="editando.tipo_producto === 'especial'">
+          <span class="pc-kicker">Tipo</span>
+          <div class="pc-opciones" role="radiogroup" aria-label="Tipo especial">
+            <button type="button" class="pc-opcion" role="radio"
+              [class.activo]="tipoEditar === 'clasico'"
+              (click)="tipoEditar = 'clasico'">Clásico</button>
+            <button type="button" class="pc-opcion" role="radio"
+              [class.activo]="tipoEditar === 'arabe'"
+              (click)="tipoEditar = 'arabe'">Árabe</button>
+          </div>
+          <label for="editar-conc">Concentración (si aplica)</label>
+          <input id="editar-conc" name="concentracionEditar" type="text" maxlength="40"
+            [(ngModel)]="concentracionEditar" />
+        </ng-container>
+
+        <div class="dos-columnas">
+          <div>
+            <label for="editar-costo">Costo por unidad ($)</label>
+            <input id="editar-costo" name="costoEditar" type="text" inputmode="decimal"
+              [(ngModel)]="costoEditar" required />
+          </div>
+          <div>
+            <label for="editar-precio">Precio de venta ($)</label>
+            <input id="editar-precio" name="precioEditar" type="text" inputmode="decimal"
+              [(ngModel)]="precioEditar" required />
+          </div>
+        </div>
+        <p class="ayuda">El precio nuevo aplica a ventas futuras. Las ventas ya hechas no se modifican.</p>
+
+        <p class="error" *ngIf="errorEditar">{{ errorEditar }}</p>
+        <div class="inv-editar-acciones">
+          <button type="submit" class="btn-principal" [disabled]="guardandoEditar">
+            {{ guardandoEditar ? 'Guardando...' : 'Guardar cambios' }}
+          </button>
+          <button type="button" class="btn-cancelar" [disabled]="guardandoEditar" (click)="cerrarEditar()">
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <div class="pc-overlay" *ngIf="productoReponer as reponer" animate.enter="pc-overlay-entra" animate.leave="pc-overlay-sale" (click)="cerrarReponer()">
+      <form class="pc-modal inv-reponer-modal formulario-compra" role="dialog" aria-modal="true"
+        [attr.aria-label]="'Reponer ' + reponer.nombre"
+        (click)="$event.stopPropagation()"
+        (ngSubmit)="guardarReposicion()">
+        <h2>Registrar existencias</h2>
+        <p class="ayuda">{{ reponer.nombre }} · {{ reponer.mililitros }} ml</p>
+
+        <div class="dos-columnas">
+          <div>
+            <label for="reponer-unidades">Unidades</label>
+            <input id="reponer-unidades" name="unidadesReponer" type="number"
+              min="1" step="1" [(ngModel)]="unidadesReponer" required />
+          </div>
+          <div>
+            <label for="reponer-costo">Costo por unidad ($)</label>
+            <input id="reponer-costo" name="costoReponer" type="text" inputmode="decimal"
+              [(ngModel)]="costoReponer" required />
+          </div>
+        </div>
+
+        <p class="error" *ngIf="errorReponer">{{ errorReponer }}</p>
+        <button type="submit" class="btn-principal" [disabled]="guardandoReponer">
+          {{ guardandoReponer ? 'Guardando...' : 'Guardar' }}
+        </button>
+        <button type="button" class="btn-cancelar" [disabled]="guardandoReponer" (click)="cerrarReponer()">
+          Cancelar
+        </button>
+      </form>
+    </div>
+  </div>
+</ion-content>

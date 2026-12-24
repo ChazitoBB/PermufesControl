@@ -1,6 +1,7 @@
-import { Component, ChangeDetectorRef } from '@angular/core';
+import { Component, ChangeDetectorRef, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 
 import {
   IonContent,
@@ -43,16 +44,19 @@ export class Tab2Page {
   mostrarFormulario = false;
   guardando = false;
   cargando = true;
+  clienteDetalle: Cliente | null = null;
 
   error = '';
   errorCarga = '';
 
   constructor(
     private database: DatabaseService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private router: Router
   ) {}
 
   async ionViewWillEnter(): Promise<void> {
+    this.clienteDetalle = null;
     await this.cargarClientesYSaldos();
   }
 
@@ -103,6 +107,17 @@ export class Tab2Page {
     return 'Cuenta liquidada';
   }
 
+  textoSaldoCorto(clienteId: number): string {
+    const saldo = this.saldoDe(clienteId);
+    if (saldo > 0) return this.formatoMXN(saldo);
+    return 'Liquidada';
+  }
+
+  tonoDe(clienteId: number): number {
+    const tonos = [38, 198, 328, 152, 268, 18, 88, 220, 300, 48, 176, 12];
+    return tonos[Math.abs(clienteId) % tonos.length]!;
+  }
+
   formatoMXN(centavos: number): string {
     return new Intl.NumberFormat('es-MX', {
       style: 'currency',
@@ -119,8 +134,42 @@ export class Tab2Page {
   }
 
   abrirFormulario(): void {
+    this.clienteDetalle = null;
     this.mostrarFormulario = true;
     this.error = '';
+  }
+
+  abrirCliente(cliente: Cliente): void {
+    this.clienteDetalle = cliente;
+  }
+
+  cerrarCliente(): void {
+    this.clienteDetalle = null;
+  }
+
+  @HostListener('document:keydown.escape')
+  cerrarConEscape(): void {
+    if (this.clienteDetalle) this.cerrarCliente();
+  }
+
+  async registrarVenta(cliente: Cliente): Promise<void> {
+    this.cerrarCliente();
+    await this.router.navigate(['/tabs/tab2/venta', cliente.id]);
+  }
+
+  async registrarAbono(cliente: Cliente): Promise<void> {
+    this.cerrarCliente();
+    await this.router.navigate(['/tabs/tab2/abono', cliente.id]);
+  }
+
+  async verHistorial(cliente: Cliente): Promise<void> {
+    this.cerrarCliente();
+    await this.router.navigate(['/tabs/tab2/historial', cliente.id]);
+  }
+
+  async registrarEncargo(cliente: Cliente): Promise<void> {
+    this.cerrarCliente();
+    await this.router.navigate(['/tabs/tab2/encargo', cliente.id]);
   }
 
   cancelarFormulario(): void {
@@ -144,13 +193,18 @@ export class Tab2Page {
     this.error = '';
 
     try {
+      const telefono = this.telefono.trim();
       await this.database.agregarCliente(
         nombre,
-        this.telefono
+        telefono
       );
 
       await this.cargarClientesYSaldos();
       this.cancelarFormulario();
+      const creado = this.clientes.find(cliente =>
+        cliente.nombre === nombre && (cliente.telefono || '') === telefono
+      );
+      if (creado) this.abrirCliente(creado);
     } catch (error) {
       console.error('Error al guardar cliente:', error);
       this.error = 'No se pudo guardar el cliente.';

@@ -82,6 +82,15 @@ Thumbs.db
 keystore.properties
 *.pcbak
 
+# Local databases, backups and secrets
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+.env
+.env.*
+google-services.json
+
 # Playwright
 /test-results/
 /playwright-report/

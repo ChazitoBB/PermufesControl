@@ -22,9 +22,13 @@ function conteosVacios(parcial: Partial<ConteosRespaldo> = {}): ConteosRespaldo 
 describe('backup-restore.util', () => {
   it('ordena borrado e inserción de forma compatible con FKs', () => {
     expect(ORDEN_BORRADO_RESTAURACION[0]).toBe('promocion_canjes');
-    expect(ORDEN_BORRADO_RESTAURACION.at(-1)).toBe('clientes');
+    expect(ORDEN_BORRADO_RESTAURACION.at(-2)).toBe('clientes');
+    expect(ORDEN_BORRADO_RESTAURACION.at(-1)).toBe('ajustes_precio');
     expect(ORDEN_INSERCION_RESTAURACION[0]).toBe('clientes');
-    expect(ORDEN_INSERCION_RESTAURACION.at(-1)).toBe('ruleta_giros');
+    expect(ORDEN_INSERCION_RESTAURACION.at(-2)).toBe('ruleta_giros');
+    expect(ORDEN_INSERCION_RESTAURACION.at(-1)).toBe('ajustes_precio');
+    expect(new Set(ORDEN_BORRADO_RESTAURACION)).toEqual(new Set(TABLAS_RESPALDO));
+    expect(new Set(ORDEN_INSERCION_RESTAURACION)).toEqual(new Set(TABLAS_RESPALDO));
     expect(ORDEN_INSERCION_RESTAURACION.indexOf('abonos'))
       .toBeLessThan(ORDEN_INSERCION_RESTAURACION.indexOf('operaciones_venta'));
   });

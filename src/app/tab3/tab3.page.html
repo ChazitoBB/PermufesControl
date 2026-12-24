@@ -5,12 +5,29 @@
 </ion-header>
 
 <ion-content [fullscreen]="true">
-  <div class="contenedor">
-    <div class="encabezado">
-      <p class="subtitulo">Mi negocio</p>
-      <h1>Mis perfumes</h1>
-      <p>Administra tu catálogo y registra tus compras.</p>
+  <div class="contenedor inv-pagina">
+    <div class="encabezado inv-encabezado">
+      <h1>Inventario</h1>
+      <p class="subtitulo">Mis perfumes</p>
+      <p>Administra tu catálogo, stock y compras.</p>
     </div>
+
+    <nav class="inv-menu" aria-label="Menú de inventario">
+      <a class="inv-menu-card" routerLink="/tabs/tab3/registrar">
+        <span class="inv-icono" aria-hidden="true">
+          <ion-icon name="add-circle-outline"></ion-icon>
+        </span>
+        <strong>Registrar perfume</strong>
+        <small>Agrega nuevos perfumes al catálogo</small>
+      </a>
+      <a class="inv-menu-card" routerLink="/tabs/tab3/stock">
+        <span class="inv-icono" aria-hidden="true">
+          <ion-icon name="cube-outline"></ion-icon>
+        </span>
+        <strong>Ver stock</strong>
+        <small>Consulta tus existencias</small>
+      </a>
+    </nav>
 
     <p class="error" *ngIf="errorCarga">{{ errorCarga }}</p>
     <div class="pc-loading" *ngIf="cargando">
@@ -18,171 +35,41 @@
       <p>Cargando inventario...</p>
     </div>
 
-    <button
-      *ngIf="!mostrarFormulario && productos.length > 0"
-      type="button"
-      class="btn-principal"
-      [disabled]="cargando || !!errorCarga"
-      (click)="abrirFormulario()">
-      <ion-icon name="add-outline" aria-hidden="true"></ion-icon>
-      Agregar perfume
-    </button>
-
-    <form *ngIf="mostrarFormulario" class="formulario" (ngSubmit)="guardarProducto()">
-      <h2>Nuevo perfume</h2>
-
-      <label for="nombre">Nombre o referencia</label>
-      <input id="nombre" name="nombre" type="text" maxlength="100"
-        placeholder="Ej. Perfume clásico" [(ngModel)]="nombre" required />
-
-      <label for="mililitros">Presentación</label>
-      <select id="mililitros" name="mililitros"
-        [ngModel]="mililitros" (ngModelChange)="cambiarPresentacion($event)">
-        <option [ngValue]="60">60 ml</option>
-        <option [ngValue]="120">120 ml</option>
-      </select>
-
-      <div class="dos-columnas">
-        <div>
-          <label for="costo">Costo por unidad ($)</label>
-          <input id="costo" name="costo" type="text" inputmode="decimal"
-            placeholder="Ej. 180" [(ngModel)]="costo" required />
-        </div>
-        <div>
-          <label for="precio">Precio de venta ($)</label>
-          <input id="precio" name="precio" type="text" inputmode="decimal"
-            placeholder="Ej. 280" [(ngModel)]="precio" required />
-        </div>
+    <section class="inv-seccion" *ngIf="!cargando && !errorCarga" animate.enter="pc-panel-entra" aria-labelledby="resumen-inventario-titulo">
+      <div class="inv-seccion-cabeza">
+        <h2 id="resumen-inventario-titulo">Resumen de inventario</h2>
+        <span class="inv-conteo">{{ productos.length }} perfume{{ productos.length === 1 ? '' : 's' }}</span>
       </div>
-
-      <p class="error" *ngIf="error">{{ error }}</p>
-      <button type="submit" class="btn-principal"
-        [disabled]="guardando || cargando || !!errorCarga">
-        {{ guardando ? 'Guardando...' : 'Guardar perfume' }}
-      </button>
-      <button type="button" class="btn-cancelar" (click)="cancelarFormulario()">
-        Cancelar
-      </button>
-    </form>
-
-    <p class="mensaje" *ngIf="mensaje">
-      <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
-      {{ mensaje }}
-    </p>
-
-    <div class="resumen-inventario" *ngIf="!cargando && !errorCarga">
-      <div class="tarjeta-top">
-        <ion-icon name="layers-outline" aria-hidden="true"></ion-icon>
-        <h2>Inventario disponible</h2>
-      </div>
-      <div class="resumen-grid">
-        <div>
-          <small>Unidades disponibles</small>
+      <div class="inv-indicadores">
+        <div class="inv-indicador">
+          <span class="inv-indicador-etiqueta">
+            <ion-icon name="layers-outline" aria-hidden="true"></ion-icon>
+            Unidades disponibles
+          </span>
           <strong>{{ totalUnidades }}</strong>
         </div>
-        <div>
-          <small>Valor al costo</small>
+        <div class="inv-indicador">
+          <span class="inv-indicador-etiqueta">
+            <ion-icon name="cash-outline" aria-hidden="true"></ion-icon>
+            Valor al costo
+          </span>
           <strong>{{ formatoMXN(inversionTotal) }}</strong>
         </div>
-        <div>
-          <small>Ingreso potencial</small>
+        <div class="inv-indicador">
+          <span class="inv-indicador-etiqueta">
+            <ion-icon name="trending-up-outline" aria-hidden="true"></ion-icon>
+            Ingreso potencial
+          </span>
           <strong>{{ formatoMXN(ingresoPotencial) }}</strong>
         </div>
-        <div>
-          <small>Ganancia potencial</small>
+        <div class="inv-indicador">
+          <span class="inv-indicador-etiqueta">
+            <ion-icon name="pricetags-outline" aria-hidden="true"></ion-icon>
+            Ganancia potencial
+          </span>
           <strong class="positivo">{{ formatoMXN(gananciaPotencial) }}</strong>
         </div>
       </div>
-
-      <h3 *ngIf="compras.length > 0">Últimas compras</h3>
-      <div class="compra-historial" *ngFor="let compra of compras.slice(0, 5)">
-        <span>{{ compra.fecha }} · {{ compra.nombre }} ({{ compra.mililitros }} ml)</span>
-        <strong>+{{ compra.cantidad }} uds.</strong>
-      </div>
-    </div>
-
-    <div class="lista-header">
-      <h2>Perfumes registrados</h2>
-      <span>{{ productos.length }}</span>
-    </div>
-
-    <div class="vacio" *ngIf="!cargando && !errorCarga && productos.length === 0">
-      <ion-icon name="cube-outline" aria-hidden="true"></ion-icon>
-      <h3>Sin perfumes</h3>
-      <p>Agrega el primero para registrar compras.</p>
-      <button type="button" class="btn-principal" *ngIf="!mostrarFormulario"
-        [disabled]="!!errorCarga"
-        (click)="abrirFormulario()">
-        <ion-icon name="add-outline" aria-hidden="true"></ion-icon>
-        Agregar perfume
-      </button>
-    </div>
-
-    <div class="producto-card" *ngFor="let producto of productos">
-      <div class="producto-header">
-        <h3>{{ producto.nombre }}</h3>
-        <span class="presentacion">{{ producto.mililitros }} ml</span>
-      </div>
-
-      <div class="precios">
-        <div>
-          <small>Costo de referencia</small>
-          <strong>{{ formatoMXN(producto.costo_referencia_centavos) }}</strong>
-        </div>
-        <div>
-          <small>Precio de venta</small>
-          <strong>{{ formatoMXN(producto.precio_venta_centavos) }}</strong>
-        </div>
-      </div>
-
-      <div class="ganancia">
-        <span>Ganancia estimada por unidad</span>
-        <strong>
-          {{ formatoMXN(producto.precio_venta_centavos - producto.costo_referencia_centavos) }}
-        </strong>
-      </div>
-
-      <div class="existencias-producto">
-        <span>Unidades disponibles</span>
-        <strong [class.positivo]="obtenerUnidades(producto.id) > 0"
-                [class.saldo-pendiente]="obtenerUnidades(producto.id) === 0">
-          {{ obtenerUnidades(producto.id) }}
-        </strong>
-      </div>
-
-      <button type="button" class="btn-compra"
-        [disabled]="guardandoCompra || !!errorCarga"
-        (click)="abrirCompra(producto)">
-        <ion-icon name="refresh-outline" aria-hidden="true"></ion-icon>
-        Registrar compra
-      </button>
-
-      <form *ngIf="productoCompra?.id === producto.id"
-        class="formulario-compra" (ngSubmit)="guardarCompra()">
-        <h4>Comprar: {{ producto.nombre }} ({{ producto.mililitros }} ml)</h4>
-
-        <label for="cantidad-compra">Cantidad comprada</label>
-        <input id="cantidad-compra" name="cantidadCompra" type="number"
-          min="1" step="1" [(ngModel)]="cantidadCompra" required />
-
-        <label for="costo-compra">Costo por unidad ($)</label>
-        <input id="costo-compra" name="costoCompra" type="text" inputmode="decimal"
-          [(ngModel)]="costoCompra" required />
-
-        <label for="fecha-compra">Fecha de compra</label>
-        <input id="fecha-compra" name="fechaCompra" type="date"
-          [(ngModel)]="fechaCompra" required />
-
-        <p class="error" *ngIf="errorCompra">{{ errorCompra }}</p>
-
-        <button type="submit" class="btn-principal" [disabled]="guardandoCompra">
-          {{ guardandoCompra ? 'Guardando...' : 'Guardar compra' }}
-        </button>
-        <button type="button" class="btn-cancelar"
-          [disabled]="guardandoCompra" (click)="cancelarCompra()">
-          Cancelar
-        </button>
-      </form>
-    </div>
+    </section>
   </div>
 </ion-content>

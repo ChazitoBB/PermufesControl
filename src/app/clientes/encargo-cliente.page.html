@@ -1,0 +1,65 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="rutaClientes" text="Clientes"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Registrar encargo</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <div class="contenedor inv-pagina">
+    <div class="encabezado inv-encabezado encargo-cabeza">
+      <div>
+        <p class="subtitulo">Clientes</p>
+        <h1>Encargo</h1>
+        <p *ngIf="cliente">{{ cliente.nombre }}</p>
+      </div>
+      <label class="encargo-fecha" *ngIf="cliente">
+        <span>{{ formatoFecha(fecha) }}</span>
+        <input type="date" [(ngModel)]="fecha" name="fechaEncargo" aria-label="Fecha del encargo" />
+      </label>
+    </div>
+
+    <p class="error" *ngIf="errorCarga">{{ errorCarga }}</p>
+    <p class="error" *ngIf="error">{{ error }}</p>
+    <div class="pc-loading" *ngIf="cargando">
+      <span class="pc-spinner" aria-hidden="true"></span>
+      <p>Cargando cliente...</p>
+    </div>
+
+    <section class="venta-resumen encargo-panel" *ngIf="!cargando && !errorCarga && cliente"
+      animate.enter="pc-panel-entra">
+      <label for="encargo-perfume">Perfume</label>
+      <input id="encargo-perfume" name="nombrePerfume" [(ngModel)]="nombrePerfume"
+        placeholder="Nombre del perfume" autocomplete="off" />
+
+      <div class="encargo-fila">
+        <div>
+          <label for="encargo-ml">Tamaño</label>
+          <select id="encargo-ml" [(ngModel)]="mililitros" name="mililitros">
+            <option [ngValue]="60">60 ml</option>
+            <option [ngValue]="120">120 ml</option>
+          </select>
+        </div>
+        <div>
+          <label for="encargo-piezas">Piezas</label>
+          <input id="encargo-piezas" type="number" min="1" [(ngModel)]="cantidad" name="cantidad" />
+        </div>
+        <div>
+          <label for="encargo-conc">Concentración</label>
+          <input id="encargo-conc" name="concentracion" type="text" inputmode="decimal"
+            placeholder="30%" [(ngModel)]="concentracion" />
+        </div>
+      </div>
+
+      <label for="encargo-notas">Notas</label>
+      <input id="encargo-notas" name="notas" [(ngModel)]="notas" placeholder="Opcional" autocomplete="off" />
+
+      <button type="button" class="btn-principal" [disabled]="guardando" (click)="guardar()">
+        <ion-icon name="bag-handle-outline" aria-hidden="true"></ion-icon>
+        {{ guardando ? 'Guardando...' : 'Guardar encargo' }}
+      </button>
+    </section>
+  </div>
+</ion-content>

@@ -10,7 +10,7 @@
     <div class="encabezado">
       <p class="subtitulo">Mi negocio</p>
       <h1>Mis clientes</h1>
-      <p>Administra compradores, teléfonos y el saldo de cada cuenta.</p>
+      <p>Toca un cliente para ver su cuenta, registrar una venta, un abono o un encargo.</p>
     </div>
 
     <p class="error" *ngIf="errorCarga">
@@ -23,18 +23,10 @@
       <p>Cargando clientes...</p>
     </div>
 
-    <button
-      class="btn-principal"
-      *ngIf="!mostrarFormulario && clientes.length > 0"
-      [disabled]="cargando || !!errorCarga"
-      (click)="abrirFormulario()">
-      <ion-icon name="add-outline" aria-hidden="true"></ion-icon>
-      Nuevo cliente
-    </button>
-
     <form
       class="formulario"
       *ngIf="mostrarFormulario"
+      animate.enter="pc-panel-entra" animate.leave="pc-panel-sale"
       (ngSubmit)="guardarCliente()">
 
       <h2>Registrar cliente</h2>
@@ -78,13 +70,28 @@
       </button>
     </form>
 
-    <div class="buscador" *ngIf="!errorCarga">
-      <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
-      <input
-        type="search"
-        placeholder="Buscar cliente..."
-        aria-label="Buscar cliente"
-        [(ngModel)]="busqueda" />
+    <div class="clientes-barra" *ngIf="!errorCarga">
+      <div class="buscador">
+        <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+        <input
+          type="search"
+          placeholder="Buscar cliente..."
+          aria-label="Buscar cliente"
+          [(ngModel)]="busqueda" />
+      </div>
+
+      <button
+        class="btn-principal btn-nuevo-cliente"
+        type="button"
+        *ngIf="!mostrarFormulario && clientes.length > 0"
+        animate.enter="pc-panel-entra" animate.leave="pc-panel-sale"
+        [disabled]="cargando || !!errorCarga"
+        aria-label="Nuevo cliente"
+        (click)="abrirFormulario()">
+        <ion-icon name="add-outline" aria-hidden="true"></ion-icon>
+        <span class="btn-nuevo-texto">Nuevo cliente</span>
+        <span class="btn-nuevo-corto" aria-hidden="true">Nuevo</span>
+      </button>
     </div>
 
     <div class="lista-header" *ngIf="!errorCarga">
@@ -112,27 +119,80 @@
       <p>No encontramos clientes con ese nombre.</p>
     </div>
 
-    <div
-      class="cliente-card"
-      *ngFor="let cliente of clientesFiltrados">
+    <div class="clientes-rejilla" *ngIf="clientesFiltrados.length > 0">
+      <button
+        type="button"
+        class="cliente-card"
+        *ngFor="let cliente of clientesFiltrados"
+        [style.--cliente-tono]="tonoDe(cliente.id)"
+        [attr.aria-label]="'Ver ' + cliente.nombre"
+        (click)="abrirCliente(cliente)">
 
-      <div class="avatar" aria-hidden="true">
-        {{ cliente.nombre.charAt(0).toUpperCase() }}
+        <div class="avatar" aria-hidden="true">
+          {{ cliente.nombre.charAt(0).toUpperCase() }}
+        </div>
+
+        <div class="cliente-info">
+          <h3>{{ cliente.nombre }}</h3>
+
+          <span [class.saldo-pendiente]="saldoDe(cliente.id) > 0"
+                [class.cuenta-liquidada]="saldoDe(cliente.id) <= 0">
+            {{ textoSaldoCorto(cliente.id) }}
+          </span>
+        </div>
+
+      </button>
+    </div>
+
+    <div class="pc-overlay ficha" *ngIf="clienteDetalle as cliente"
+      animate.enter="pc-overlay-entra" animate.leave="pc-overlay-sale"
+      (click)="cerrarCliente()">
+      <div class="pc-modal ficha ficha-cliente" role="dialog" aria-modal="true"
+        [attr.aria-label]="cliente.nombre"
+        [style.--cliente-tono]="tonoDe(cliente.id)"
+        (click)="$event.stopPropagation()">
+        <div class="ficha-cabeza">
+          <button type="button" class="ficha-cerrar" (click)="cerrarCliente()" aria-label="Cerrar">
+            <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
+          </button>
+          <div class="cliente-ficha-cabeza">
+            <div class="avatar" aria-hidden="true">
+              {{ cliente.nombre.charAt(0).toUpperCase() }}
+            </div>
+            <div>
+              <p class="subtitulo">Cliente</p>
+              <h3>{{ cliente.nombre }}</h3>
+            </div>
+          </div>
+        </div>
+
+        <div class="ficha-cuerpo">
+          <div class="ficha-meta">
+            <span>{{ cliente.telefono || 'Sin teléfono' }}</span>
+            <span [class.saldo-pendiente]="saldoDe(cliente.id) > 0"
+                  [class.cuenta-liquidada]="saldoDe(cliente.id) <= 0">
+              {{ textoSaldo(cliente.id) }}
+            </span>
+          </div>
+
+          <button type="button" class="btn-principal" (click)="registrarVenta(cliente)">
+            <ion-icon name="cart-outline" aria-hidden="true"></ion-icon>
+            Registrar venta
+          </button>
+          <button type="button" class="secundario" (click)="registrarAbono(cliente)">
+            <ion-icon name="wallet-outline" aria-hidden="true"></ion-icon>
+            Registrar abono
+          </button>
+          <button type="button" class="secundario" (click)="registrarEncargo(cliente)">
+            <ion-icon name="bag-handle-outline" aria-hidden="true"></ion-icon>
+            Registrar encargo
+          </button>
+          <button type="button" class="secundario" (click)="verHistorial(cliente)">
+            <ion-icon name="time-outline" aria-hidden="true"></ion-icon>
+            Historial
+          </button>
+        </div>
       </div>
-
-      <div class="cliente-info">
-        <h3>{{ cliente.nombre }}</h3>
-
-        <p *ngIf="cliente.telefono">
-          {{ cliente.telefono }}
-        </p>
-
-        <span [class.saldo-pendiente]="saldoDe(cliente.id) > 0"
-              [class.cuenta-liquidada]="saldoDe(cliente.id) <= 0">
-          {{ textoSaldo(cliente.id) }}
-        </span>
-      </div>
-
     </div>
 
   </div>

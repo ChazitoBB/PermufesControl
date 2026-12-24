@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   TABLAS_RESPALDO_V1,
   TABLAS_RESPALDO_V2,
+  TABLAS_RESPALDO_V3,
   normalizarPayloadRespaldo,
   type RespaldoPayload
 } from './backup.types';
@@ -32,9 +33,9 @@ describe('auditoría contable y respaldos (ficticios)', () => {
     const ingresoNeto = r.totalCentavos;
     const costoTotal = r.unidadesInventario * costoFifoUnitario;
     const ganancia = ingresoNeto - costoTotal;
-    expect(ingresoNeto).toBe(78400);
+    expect(ingresoNeto).toBe(67200);
     expect(costoTotal).toBe(3 * 13700);
-    expect(ganancia).toBe(78400 - 41100);
+    expect(ganancia).toBe(67200 - 41100);
     assertTotalesConsistentes(r);
   });
 
@@ -46,7 +47,7 @@ describe('auditoría contable y respaldos (ficticios)', () => {
     );
     const pago = 50000;
     expect(pago > r.totalCentavos).toBe(true);
-    expect(r.totalCentavos).toBe(42000);
+    expect(r.totalCentavos).toBe(28000);
   });
 
   it('diezmo sobre ventas netas (líneas ya descontadas), no sobre abonos', () => {
@@ -95,6 +96,10 @@ describe('auditoría contable y respaldos (ficticios)', () => {
       expect(Array.isArray(norm.tables[t])).toBe(true);
     }
     for (const t of TABLAS_RESPALDO_V2) {
+      expect(norm.tables[t]).toEqual([]);
+      expect(norm.counts[t]).toBe(0);
+    }
+    for (const t of TABLAS_RESPALDO_V3) {
       expect(norm.tables[t]).toEqual([]);
       expect(norm.counts[t]).toBe(0);
     }

@@ -28,39 +28,27 @@ describe('promociones.util — probabilidades experimentales', () => {
     expect(probabilidadAPuntos(72)).toBe(7200);
   });
 
-  it('sectores angulares proporcionales (no iguales)', () => {
+  it('los cortes visuales son iguales y ningún premio baja de 1%', () => {
     const sectores = sectoresAngularesRuleta();
     expect(sectores[0]!.inicioDeg).toBe(0);
     expect(sectores.at(-1)!.finDeg).toBeCloseTo(360, 5);
-    const desc5 = sectores.find(s => s.tipo === 'desc_5')!;
-    const raro = sectores.find(s => s.tipo === 'desc_50')!;
-    expect(desc5.finDeg - desc5.inicioDeg).toBeCloseTo(72 * 3.6, 5);
-    expect(raro.finDeg - raro.inicioDeg).toBeCloseTo(0.25 * 3.6, 5);
-    expect(desc5.finDeg - desc5.inicioDeg).toBeGreaterThan(
-      raro.finDeg - raro.inicioDeg
-    );
+    const anchos = sectores.map(s => s.finDeg - s.inicioDeg);
+    expect(new Set(anchos.map(a => a.toFixed(4))).size).toBe(1);
+    expect(PREMIOS_RULETA_DEFAULT.every(p => p.probabilidadPct >= 1)).toBe(true);
+    expect(PREMIOS_RULETA_DEFAULT.filter(p => p.tipo.startsWith('monto_'))).toHaveLength(10);
   });
 
   it('F: selección determinista por ticket y límites de rango', () => {
-    // Primer premio (5%): tickets 0..7199
     expect(seleccionarPremioPorTicket(0).tipo).toBe('desc_5');
-    expect(seleccionarPremioPorTicket(7199).tipo).toBe('desc_5');
-    // 10%: 7200..9099
-    expect(seleccionarPremioPorTicket(7200).tipo).toBe('desc_10');
-    expect(seleccionarPremioPorTicket(9099).tipo).toBe('desc_10');
-    // 15%: 9100..9599
-    expect(seleccionarPremioPorTicket(9100).tipo).toBe('desc_15');
-    // 20%: 9600..9799
-    expect(seleccionarPremioPorTicket(9600).tipo).toBe('desc_20');
-    // 50%: 9800..9824
-    expect(seleccionarPremioPorTicket(9800).tipo).toBe('desc_50');
-    expect(seleccionarPremioPorTicket(9824).tipo).toBe('desc_50');
-    // 3x2: 9825..9849
-    expect(seleccionarPremioPorTicket(9825).tipo).toBe('promo_3x2');
-    expect(seleccionarPremioPorTicket(9849).tipo).toBe('promo_3x2');
-    // sorpresa: 9850..9999
-    expect(seleccionarPremioPorTicket(9850).tipo).toBe('sorpresa');
-    expect(seleccionarPremioPorTicket(9999).tipo).toBe('sorpresa');
+    expect(seleccionarPremioPorTicket(2499).tipo).toBe('desc_5');
+    expect(seleccionarPremioPorTicket(2500).tipo).toBe('monto_10');
+    expect(seleccionarPremioPorTicket(4099).tipo).toBe('monto_10');
+    expect(seleccionarPremioPorTicket(4100).tipo).toBe('desc_10');
+    expect(seleccionarPremioPorTicket(5199).tipo).toBe('desc_10');
+    expect(seleccionarPremioPorTicket(9800).tipo).toBe('monto_100');
+    expect(seleccionarPremioPorTicket(9899).tipo).toBe('monto_100');
+    expect(seleccionarPremioPorTicket(9900).tipo).toBe('desc_50');
+    expect(seleccionarPremioPorTicket(9999).tipo).toBe('desc_50');
 
     expect(() => seleccionarPremioPorTicket(-1)).toThrow(/Ticket/);
     expect(() => seleccionarPremioPorTicket(PROBABILIDAD_ESCALA)).toThrow(/Ticket/);
@@ -91,48 +79,75 @@ describe('promociones.util — contabilidad A/B/C', () => {
     expect(r.lineasAjustadas.every(l => l.productoId === 1)).toBe(true);
   });
 
-  it('B: 2×$280 con 50% → descuento $140, total $420', () => {
+  it('B: 2×$280 con 50% → descuento sobre el total, $280', () => {
     const r = aplicarPremioALineas(
       [{ productoId: 1, mililitros: 60, cantidad: 2, precioUnitarioCentavos: U280 }],
       'desc_50',
       50
     );
-    expect(r.descuentoCentavos).toBe(14000);
-    expect(r.totalCentavos).toBe(42000);
+    expect(r.descuentoCentavos).toBe(28000);
+    expect(r.totalCentavos).toBe(28000);
     expect(r.unidadesInventario).toBe(2);
     assertTotalesConsistentes(r);
   });
 
-  it('C: 3×$280 con 20% → descuento $56, total $784', () => {
+  it('C: 3×$280 con 20% → 20% del total, descuento $168', () => {
     const r = aplicarPremioALineas(
       [{ productoId: 1, mililitros: 60, cantidad: 3, precioUnitarioCentavos: U280 }],
       'desc_20',
       20
     );
-    expect(r.descuentoCentavos).toBe(5600);
-    expect(r.totalCentavos).toBe(78400);
+    expect(r.descuentoCentavos).toBe(16800);
+    expect(r.totalCentavos).toBe(67200);
     expect(r.unidadesInventario).toBe(3);
     assertTotalesConsistentes(r);
   });
 
-  it('% aplica a una sola unidad (10 piezas)', () => {
-    const r = aplicarPremioALineas(
+  it('% aplica al total de la compra (10 piezas y 5 piezas al 10%)', () => {
+    const diez = aplicarPremioALineas(
       [{ productoId: 1, mililitros: 60, cantidad: 10, precioUnitarioCentavos: U280 }],
       'desc_20',
       20
     );
-    expect(r.descuentoCentavos).toBe(5600);
-    expect(r.totalCentavos).toBe(280000 - 5600);
+    expect(diez.descuentoCentavos).toBe(56000);
+    expect(diez.totalCentavos).toBe(224000);
+
+    const cinco = aplicarPremioALineas(
+      [{ productoId: 1, mililitros: 60, cantidad: 5, precioUnitarioCentavos: U280 }],
+      'desc_10',
+      10
+    );
+    expect(cinco.descuentoCentavos).toBe(14000);
+    expect(cinco.totalCentavos).toBe(126000);
   });
 
-  it('50% exige ≥2 unidades; 3x2 exige ≥3 de 60 ml', () => {
-    expect(() =>
-      aplicarPremioALineas(
-        [{ productoId: 1, mililitros: 60, cantidad: 1, precioUnitarioCentavos: U280 }],
-        'desc_50',
-        50
-      )
-    ).toThrow(/2 unidades/);
+  it('descuento en pesos aplica al total y se limita al subtotal', () => {
+    const r = aplicarPremioALineas(
+      [{ productoId: 1, mililitros: 60, cantidad: 5, precioUnitarioCentavos: U280 }],
+      'monto_50',
+      50
+    );
+    expect(r.descuentoCentavos).toBe(5000);
+    expect(r.totalCentavos).toBe(135000);
+    assertTotalesConsistentes(r);
+
+    const tope = aplicarPremioALineas(
+      [{ productoId: 1, mililitros: 60, cantidad: 1, precioUnitarioCentavos: 4000 }],
+      'monto_100',
+      100
+    );
+    expect(tope.descuentoCentavos).toBe(4000);
+    expect(tope.totalCentavos).toBe(0);
+  });
+
+  it('50% aplica a una sola pieza; 3x2 exige ≥3 de 60 ml', () => {
+    const una = aplicarPremioALineas(
+      [{ productoId: 1, mililitros: 60, cantidad: 1, precioUnitarioCentavos: U280 }],
+      'desc_50',
+      50
+    );
+    expect(una.descuentoCentavos).toBe(14000);
+    expect(una.totalCentavos).toBe(14000);
     expect(() =>
       aplicarPremioALineas(
         [{ productoId: 1, mililitros: 120, cantidad: 5, precioUnitarioCentavos: 40000 }],

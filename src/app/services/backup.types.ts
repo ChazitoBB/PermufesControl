@@ -23,9 +23,15 @@ export const TABLAS_RESPALDO_V2 = [
   'ruleta_giros'
 ] as const;
 
+/** v3: configuración de precios base. Una sola fila, sin FKs. */
+export const TABLAS_RESPALDO_V3 = [
+  'ajustes_precio'
+] as const;
+
 export const TABLAS_RESPALDO = [
   ...TABLAS_RESPALDO_V1,
-  ...TABLAS_RESPALDO_V2
+  ...TABLAS_RESPALDO_V2,
+  ...TABLAS_RESPALDO_V3
 ] as const;
 
 export type NombreTablaRespaldo = (typeof TABLAS_RESPALDO)[number];
@@ -65,7 +71,7 @@ export interface VistaPreviaRespaldo {
   metricas: MetricasPreviewRespaldo;
 }
 
-/** Completa tablas v2 vacías al leer respaldos v1. */
+/** Completa tablas v2 y v3 vacías al leer respaldos v1 y v2. */
 export function normalizarPayloadRespaldo(
   payload: RespaldoPayload
 ): RespaldoPayload {

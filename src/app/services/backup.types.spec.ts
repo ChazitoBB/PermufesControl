@@ -58,7 +58,8 @@ describe('BackupService.validarPayload (ficticio)', () => {
       encargos: [],
       promocion_codigos: [],
       promocion_canjes: [],
-      ruleta_giros: []
+      ruleta_giros: [],
+      ajustes_precio: []
     },
     counts: {
       clientes: 1,
@@ -71,7 +72,8 @@ describe('BackupService.validarPayload (ficticio)', () => {
       encargos: 0,
       promocion_codigos: 0,
       promocion_canjes: 0,
-      ruleta_giros: 0
+      ruleta_giros: 0,
+      ajustes_precio: 0
     }
   });
 
@@ -97,5 +99,33 @@ describe('BackupService.validarPayload (ficticio)', () => {
     const malo = base();
     malo.tables.ventas[0]['cliente_id'] = 999;
     expect(() => servicio.validarPayload(malo)).toThrow(/inconsistente/);
+  });
+
+  it('acepta v2 sin ajustes_precio y conserva ventas', () => {
+    const v2 = base();
+    v2.formatVersion = 2;
+    delete (v2.tables as { ajustes_precio?: unknown }).ajustes_precio;
+    delete (v2.counts as { ajustes_precio?: unknown }).ajustes_precio;
+    expect(() => servicio.validarPayload(v2)).not.toThrow();
+    expect(v2.tables.ventas[0]!['precio_unitario_centavos']).toBe(28000);
+    expect(v2.tables.ajustes_precio).toEqual([]);
+  });
+
+  it('acepta v3 con precios base y rechaza importes inválidos', () => {
+    const v3 = base();
+    v3.tables.ajustes_precio = [{
+      id: 1,
+      costo_base_centavos: 15000,
+      precio_base_centavos: 30000
+    }];
+    v3.counts.ajustes_precio = 1;
+    expect(() => servicio.validarPayload(v3)).not.toThrow();
+
+    v3.tables.ajustes_precio = [{
+      id: 1,
+      costo_base_centavos: 0,
+      precio_base_centavos: 28000
+    }];
+    expect(() => servicio.validarPayload(v3)).toThrow(/precios base/);
   });
 });

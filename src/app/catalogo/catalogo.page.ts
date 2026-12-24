@@ -1,4 +1,4 @@
-import { Component, ChangeDetectorRef } from '@angular/core';
+import { Component, ChangeDetectorRef, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -6,15 +6,20 @@ import {
   IonBackButton, IonButtons, IonContent, IonHeader, IonIcon, IonTitle, IonToolbar
 } from '@ionic/angular';
 import {
+  AjustesPrecioFila,
   DatabaseService, Producto, ExistenciaProducto
 } from '../services/database.service';
 import {
   CATEGORIAS_PRODUCTO,
   CONCENTRACIONES,
-  DEFAULTS_PERFUME_ESTANDAR,
   etiquetaCategoria,
   type CategoriaProducto
 } from '../services/catalogo.constants';
+import {
+  COSTO_BASE_INICIAL_CENTAVOS,
+  PRECIO_BASE_INICIAL_CENTAVOS
+} from '../services/precios-base.util';
+import { etiquetaTipoProducto } from '../services/productos-clave.util';
 
 @Component({
   selector: 'app-catalogo',
@@ -34,18 +39,14 @@ export class CatalogoPage {
   filtroCategoria: CategoriaProducto | '' = '';
   filtroMl: number | '' = '';
   filtroConcentracion = '';
+  filtroTipo: '' | 'normal' | 'clasico' | 'arabe' = '';
+  ajustes: AjustesPrecioFila = {
+    costo_base_centavos: COSTO_BASE_INICIAL_CENTAVOS,
+    precio_base_centavos: PRECIO_BASE_INICIAL_CENTAVOS,
+    concentrado_base: '42%'
+  };
 
-  // Alta rápida
-  nombre = '';
-  categoria: CategoriaProducto = 'mujer';
-  mililitros = DEFAULTS_PERFUME_ESTANDAR.mililitros;
-  concentracion = 'EDT';
-  costo = (DEFAULTS_PERFUME_ESTANDAR.costoCentavos / 100).toFixed(2);
-  precio = (DEFAULTS_PERFUME_ESTANDAR.precioCentavos / 100).toFixed(2);
-  piezas = DEFAULTS_PERFUME_ESTANDAR.piezasIniciales;
-  fecha = this.hoy();
-  mostrarAvanzado = false;
-  mostrarAlta = false;
+  productoDetalle: Producto | null = null;
 
   // Resurtido
   productoResurtir: Producto | null = null;
@@ -60,6 +61,10 @@ export class CatalogoPage {
   categorias = CATEGORIAS_PRODUCTO;
   concentraciones = CONCENTRACIONES;
   etiquetaCategoria = etiquetaCategoria;
+  etiquetaTipoProducto = etiquetaTipoProducto;
+
+  readonly rutaRegreso = '/tabs/tab1';
+  readonly textoRegreso = 'Inicio';
 
   constructor(
     private database: DatabaseService,
@@ -78,6 +83,7 @@ export class CatalogoPage {
   private async recargar(): Promise<void> {
     this.productos = await this.database.listarProductos();
     this.existencias = await this.database.listarExistencias();
+    this.ajustes = await this.database.obtenerAjustesPrecio();
     this.listo = true;
     this.cdr.markForCheck();
   }
@@ -95,17 +101,17 @@ export class CatalogoPage {
       if (this.filtroConcentracion && p.concentracion !== this.filtroConcentracion) {
         return false;
       }
+      if (this.filtroTipo === 'normal' && p.tipo_producto === 'especial') return false;
+      if (this.filtroTipo === 'clasico' &&
+          !(p.tipo_producto === 'especial' && p.condicion_especial === 'clasico')) {
+        return false;
+      }
+      if (this.filtroTipo === 'arabe' &&
+          !(p.tipo_producto === 'especial' && p.condicion_especial === 'arabe')) {
+        return false;
+      }
       return true;
     });
-  }
-
-  alCambiarCategoria(): void {
-    if (this.categoria === 'hombre' || this.categoria === 'mujer') {
-      this.mililitros = 60;
-      this.costo = (DEFAULTS_PERFUME_ESTANDAR.costoCentavos / 100).toFixed(2);
-      this.precio = (DEFAULTS_PERFUME_ESTANDAR.precioCentavos / 100).toFixed(2);
-      this.piezas = 1;
-    }
   }
 
   formatoMXN(centavos: number): string {
@@ -114,40 +120,31 @@ export class CatalogoPage {
     }).format((Number(centavos) || 0) / 100);
   }
 
-  async crearPerfume(): Promise<void> {
+  verDetalle(p: Producto): void {
     if (this.ocupado) return;
-    this.error = '';
-    this.mensaje = '';
-    const costoCentavos = Math.round(Number(this.costo) * 100);
-    const precioCentavos = Math.round(Number(this.precio) * 100);
-    this.ocupado = true;
-    try {
-      await this.database.crearProductoConCompraInicial({
-        nombre: this.nombre,
-        mililitros: Number(this.mililitros),
-        costoCentavos,
-        precioCentavos,
-        categoria: this.categoria,
-        concentracion: this.concentracion,
-        piezas: Number(this.piezas),
-        fecha: this.fecha
-      });
-      this.mensaje = 'Perfume creado con compra inicial (operación atómica).';
-      this.nombre = '';
-      this.mostrarAlta = false;
-      await this.recargar();
-    } catch (e) {
-      this.error = e instanceof Error ? e.message : 'No se pudo crear.';
-    } finally {
-      this.ocupado = false;
-      this.cdr.markForCheck();
-    }
+    this.productoResurtir = null;
+    this.productoDetalle = p;
+  }
+
+  cerrarDetalle(): void {
+    if (this.ocupado) return;
+    this.productoDetalle = null;
+    this.productoResurtir = null;
+  }
+
+  @HostListener('document:keydown.escape')
+  cerrarConEscape(): void {
+    if (this.productoDetalle) this.cerrarDetalle();
   }
 
   abrirResurtir(p: Producto): void {
+    this.productoDetalle = p;
     this.productoResurtir = p;
     this.piezasResurtir = 1;
-    this.costoResurtir = (p.costo_referencia_centavos / 100).toFixed(2);
+    const costo = p.tipo_producto === 'especial'
+      ? p.costo_referencia_centavos
+      : this.ajustes.costo_base_centavos;
+    this.costoResurtir = (costo / 100).toFixed(2);
     this.fechaResurtir = this.hoy();
     this.error = '';
     this.mensaje = '';
@@ -166,6 +163,7 @@ export class CatalogoPage {
       );
       this.mensaje = `Compra agregada a ${this.productoResurtir.nombre} (sin duplicar producto).`;
       this.productoResurtir = null;
+      this.productoDetalle = null;
       await this.recargar();
     } catch (e) {
       this.error = e instanceof Error ? e.message : 'No se pudo comprar.';

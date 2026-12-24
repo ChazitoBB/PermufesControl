@@ -11,8 +11,11 @@ import {
   IonTitle,
   IonToolbar
 } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { helpCircleOutline } from 'ionicons/icons';
 import { BackupService } from '../services/backup.service';
 import { AppIdentityService } from '../services/app-identity.service';
+import { APP_VERSION } from '../version';
 import type { RespaldoPayload, VistaPreviaRespaldo } from '../services/backup.types';
 
 @Component({
@@ -37,7 +40,6 @@ export class ConfiguracionPage implements OnInit {
   passwordExportar = '';
   passwordConfirmar = '';
   passwordRestaurar = '';
-  passwordCopiaPrevia = '';
 
   archivoSeleccionado: File | null = null;
   nombreArchivoSeleccionado = '';
@@ -52,12 +54,28 @@ export class ConfiguracionPage implements OnInit {
   mensaje = '';
   error = '';
   identidadLista = false;
+  ayudaAbierta = false;
+  respaldoListo = false;
+  versionApp = APP_VERSION;
 
   constructor(
     private backup: BackupService,
     private identidad: AppIdentityService,
     private cdr: ChangeDetectorRef
-  ) {}
+  ) {
+    addIcons({ helpCircleOutline });
+  }
+
+  alternarAyuda(): void {
+    this.ayudaAbierta = !this.ayudaAbierta;
+    this.cdr.detectChanges();
+  }
+
+  cerrarAyuda(): void {
+    if (!this.ayudaAbierta) return;
+    this.ayudaAbierta = false;
+    this.cdr.detectChanges();
+  }
 
   get restauracionAplicadaHabilitada(): boolean {
     return this.identidadLista && this.backup.restauracionAplicadaHabilitada;
@@ -80,6 +98,7 @@ export class ConfiguracionPage implements OnInit {
     this.identidadLista = true;
     this.ultimoRespaldoIso = this.backup.obtenerFechaUltimoRespaldo();
     this.rutaPreRestore = this.backup.obtenerRutaUltimoPreRestore();
+    this.respaldoListo = await this.backup.hayRespaldoGuardado();
     this.cdr.detectChanges();
   }
 
@@ -123,19 +142,16 @@ export class ConfiguracionPage implements OnInit {
         this.passwordExportar
       );
       this.ultimoRespaldoIso = resultado.createdAt;
+      this.respaldoListo = true;
       this.passwordExportar = '';
       this.passwordConfirmar = '';
-      const destino =
-        resultado.modo === 'nativo-compartir'
-          ? 'Usa el menú Compartir para guardarlo en Drive, Archivos u otra app.'
-          : 'Guárdalo fuera del teléfono y recuerda la contraseña.';
       this.mensaje =
         `Respaldo creado: ${resultado.nombreArchivo}. ` +
         `Clientes ${resultado.counts.clientes}, ` +
         `productos ${resultado.counts.productos}, ` +
         `ventas ${resultado.counts.ventas}, ` +
         `abonos ${resultado.counts.abonos}. ` +
-        destino;
+        'Ya puedes compartirlo por WhatsApp.';
     } catch (e) {
       console.error('Error al crear respaldo:', e);
       this.error = e instanceof Error ? e.message : 'No se pudo crear el respaldo.';
@@ -219,9 +235,8 @@ export class ConfiguracionPage implements OnInit {
       this.error = 'Marca la casilla de confirmación para reemplazar los datos actuales.';
       return;
     }
-    if (this.passwordCopiaPrevia.length < 8) {
-      this.error =
-        'Ingresa una contraseña (≥8) para la copia PRE-RESTORE del estado actual.';
+    if (this.passwordRestaurar.length < 8) {
+      this.error = 'La contraseña del respaldo debe tener al menos 8 caracteres.';
       return;
     }
 
@@ -230,25 +245,43 @@ export class ConfiguracionPage implements OnInit {
     try {
       const resultado = await this.backup.aplicarRestauracion(
         this.payloadValidado,
-        this.passwordCopiaPrevia
+        this.passwordRestaurar
       );
       this.ultimoRespaldoIso = this.backup.obtenerFechaUltimoRespaldo();
       this.rutaPreRestore = resultado.copiaSeguridadRuta;
       this.passwordRestaurar = '';
-      this.passwordCopiaPrevia = '';
       this.confirmarReemplazo = false;
+      this.payloadValidado = null;
+      this.preview = null;
       this.mensaje =
-        `Restauración completada. ` +
-        `PRE-RESTORE: ${resultado.copiaSeguridadNombre} ` +
-        `(${resultado.copiaSeguridadRuta}). ` +
+        `Base de datos actualizada. ` +
         `Clientes ${resultado.counts.clientes}, ventas ${resultado.counts.ventas}, ` +
         `abonos ${resultado.counts.abonos}. ` +
-        'Recarga Inicio para ver saldos, inventario y diezmo.';
+        `Copia previa: ${resultado.copiaSeguridadNombre}.`;
     } catch (e) {
       console.error('Error al restaurar:', e);
       this.error =
         (e instanceof Error ? e.message : 'No se pudo restaurar.') +
         ' Los datos anteriores debieron conservarse por rollback.';
+    } finally {
+      this.ocupado = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  async compartirPorWhatsApp(): Promise<void> {
+    if (this.ocupado) return;
+    this.error = '';
+    this.mensaje = '';
+    this.ocupado = true;
+    this.cdr.detectChanges();
+    try {
+      const modo = await this.backup.compartirUltimoRespaldo();
+      this.mensaje = modo === 'compartido'
+        ? 'Elige WhatsApp para enviar el respaldo.'
+        : 'El respaldo se descargó. Ábrelo en WhatsApp y adjúntalo.';
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : 'No se pudo compartir el respaldo.';
     } finally {
       this.ocupado = false;
       this.cdr.detectChanges();

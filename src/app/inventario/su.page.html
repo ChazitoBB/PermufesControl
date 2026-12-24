@@ -1,0 +1,155 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/tab1" text="Inicio"></ion-back-button>
+    </ion-buttons>
+    <ion-title>SU</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <div class="contenedor inv-pagina">
+    <div class="encabezado inv-encabezado">
+      <p class="subtitulo">Superusuario</p>
+      <h1>SU</h1>
+      <p>Autoriza un giro para que el cliente lo haga, prueba la ruleta o limpia datos. Nada se borra hasta que lo confirmes.</p>
+    </div>
+
+    <p class="error" *ngIf="error && !pendiente && !giroPendiente">{{ error }}</p>
+    <p class="mensaje" *ngIf="mensaje">
+      <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+      {{ mensaje }}
+    </p>
+    <div class="pc-loading" *ngIf="cargando">
+      <span class="pc-spinner" aria-hidden="true"></span>
+      <p>Cargando datos...</p>
+    </div>
+
+    <section class="inv-panel inv-seccion" *ngIf="!cargando" animate.enter="pc-panel-entra">
+      <div class="inv-su-conteos">
+        <span>Clientes <strong>{{ conteos.clientes }}</strong></span>
+        <span>Perfumes <strong>{{ conteos.productos }}</strong></span>
+        <span>Compras <strong>{{ conteos.compras }}</strong></span>
+        <span>Ventas <strong>{{ conteos.ventas }}</strong></span>
+        <span>Abonos <strong>{{ conteos.abonos }}</strong></span>
+        <span>Encargos <strong>{{ conteos.encargos }}</strong></span>
+      </div>
+    </section>
+
+    <section class="inv-seccion" *ngIf="!cargando">
+      <button type="button" class="inv-opcion inv-su-giro-opcion"
+        [disabled]="ocupado || clientes.length === 0"
+        (click)="pedirGiro()">
+        <span class="inv-icono" aria-hidden="true">
+          <ion-icon name="gift-outline" aria-hidden="true"></ion-icon>
+        </span>
+        <span class="inv-opcion-texto">
+          <strong>Dar giro de ruleta</strong>
+          <small>Elige un cliente. Él gira y, al terminar, recibe un código válido.</small>
+        </span>
+      </button>
+      <a class="inv-opcion inv-su-giro-opcion" routerLink="/tabs/tab4" *ngIf="nombreGiroPendiente">
+        <span class="inv-icono" aria-hidden="true">
+          <ion-icon name="disc-outline"></ion-icon>
+        </span>
+        <span class="inv-opcion-texto">
+          <strong>Abrir ruleta</strong>
+          <small>Giro pendiente para {{ nombreGiroPendiente }}.</small>
+        </span>
+      </a>
+      <p class="ayuda" *ngIf="clientes.length === 0">Agrega un cliente para poder darle un giro.</p>
+
+      <button type="button" class="inv-switch inv-su-switch"
+        [class.activo]="girosPruebaActivos"
+        [class.inactivo]="!girosPruebaActivos"
+        [class.cambiando]="pulsoGiros"
+        [disabled]="ocupado"
+        [attr.aria-pressed]="girosPruebaActivos"
+        [attr.aria-label]="'Giros ilimitados de prueba ' + (girosPruebaActivos ? 'activados' : 'desactivados') + '. Toca para cambiar.'"
+        (click)="alternarGirosPrueba()">
+        <small>Giros ilimitados de prueba</small>
+        <strong>{{ girosPruebaActivos ? 'Activados' : 'Desactivados' }}</strong>
+      </button>
+      <p class="ayuda">Sin cliente y sin guardar códigos. Solo sirve para ver el resultado.</p>
+      <a class="inv-opcion inv-su-giro-opcion" routerLink="/tabs/tab4" *ngIf="girosPruebaActivos && !nombreGiroPendiente">
+        <span class="inv-icono" aria-hidden="true">
+          <ion-icon name="disc-outline"></ion-icon>
+        </span>
+        <span class="inv-opcion-texto">
+          <strong>Abrir ruleta</strong>
+          <small>Los giros de prueba ya están activos.</small>
+        </span>
+      </a>
+    </section>
+
+    <section class="formulario inv-formulario inv-seccion">
+      <label for="su-cliente">Cliente</label>
+      <select id="su-cliente" name="clienteId" [(ngModel)]="clienteId" [disabled]="ocupado">
+        <option [ngValue]="null">Selecciona un cliente</option>
+        <option *ngFor="let c of clientes" [ngValue]="c.id">{{ c.nombre }}</option>
+      </select>
+      <label for="su-perfume">Perfume</label>
+      <select id="su-perfume" name="productoId" [(ngModel)]="productoId" [disabled]="ocupado">
+        <option [ngValue]="null">Selecciona un perfume</option>
+        <option *ngFor="let p of productos" [ngValue]="p.id">
+          {{ p.nombre }} · {{ p.mililitros }} ml · {{ etiquetaCategoria(p.categoria) }}
+        </option>
+      </select>
+    </section>
+
+    <div class="inv-opciones inv-seccion">
+      <button type="button" class="inv-opcion inv-su-opcion"
+        *ngFor="let opcion of opciones"
+        [disabled]="ocupado"
+        (click)="pedir(opcion)">
+        <span class="inv-icono" aria-hidden="true">
+          <ion-icon name="trash-outline"></ion-icon>
+        </span>
+        <span class="inv-opcion-texto">
+          <strong>{{ opcion.titulo }}</strong>
+          <small>{{ opcion.detalle }}</small>
+        </span>
+      </button>
+    </div>
+
+    <div class="pc-overlay" *ngIf="pendiente as opcion" animate.enter="pc-overlay-entra" animate.leave="pc-overlay-sale" (click)="cancelar()">
+      <div class="pc-modal inv-su-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <h2>{{ opcion.titulo }}</h2>
+        <p class="ayuda">{{ opcion.detalle }}</p>
+        <p class="ayuda" *ngIf="objetivoPendiente">Registro: <strong>{{ objetivoPendiente }}</strong></p>
+        <p class="ayuda">Esta acción no se puede deshacer. Escribe BORRAR para confirmar.</p>
+        <p class="error" *ngIf="error">{{ error }}</p>
+        <input name="confirmacion" type="text" [(ngModel)]="confirmacion"
+          placeholder="BORRAR" autocomplete="off" [disabled]="ocupado" />
+        <button type="button" class="peligro peligro-activo"
+          [disabled]="!puedeBorrar" (click)="confirmar()">
+          {{ ocupado ? 'Borrando...' : 'Borrar' }}
+        </button>
+        <button type="button" class="btn-cancelar" [disabled]="ocupado" (click)="cancelar()">
+          Cancelar
+        </button>
+      </div>
+    </div>
+
+    <div class="pc-overlay" *ngIf="giroPendiente" animate.enter="pc-overlay-entra" animate.leave="pc-overlay-sale" (click)="cancelarGiro()">
+      <div class="pc-modal inv-su-modal" role="dialog" aria-modal="true" aria-labelledby="su-giro-titulo" (click)="$event.stopPropagation()">
+        <h2 id="su-giro-titulo">Dar giro de ruleta</h2>
+        <p class="ayuda">El cliente va a girar. El código se guarda cuando termine el giro.</p>
+        <label for="su-cliente-giro">Cliente</label>
+        <select id="su-cliente-giro" name="clienteGiroId" [(ngModel)]="clienteGiroId"
+          [disabled]="ocupado" (ngModelChange)="error = ''">
+          <option [ngValue]="null">Selecciona un cliente</option>
+          <option *ngFor="let c of clientes" [ngValue]="c.id">{{ c.nombre }}</option>
+        </select>
+        <p class="error" *ngIf="error">{{ error }}</p>
+        <button type="button" class="principal" [disabled]="ocupado" (click)="confirmarGiro()">
+          Abrir ruleta
+        </button>
+        <button type="button" class="btn-cancelar" [disabled]="ocupado" (click)="cancelarGiro()">
+          Cancelar
+        </button>
+      </div>
+    </div>
+
+  </div>
+</ion-content>

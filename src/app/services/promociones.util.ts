@@ -1,6 +1,6 @@
 /**
  * Probabilidades y reglas de cupones / ruleta.
- * Los descuentos % aplican a UNA sola unidad elegible, nunca al carrito completo.
+ * Los descuentos en % y en pesos aplican al total de la compra.
  *
  * Escala interna: 100% = 10_000 puntos (precisión 0.01%).
  * No recalcula ni altera códigos/giros ya guardados en SQLite.
@@ -12,15 +12,39 @@ export type TipoPremioPromocion =
   | 'desc_15'
   | 'desc_20'
   | 'desc_50'
+  | 'monto_10'
+  | 'monto_20'
+  | 'monto_30'
+  | 'monto_40'
+  | 'monto_50'
+  | 'monto_60'
+  | 'monto_70'
+  | 'monto_80'
+  | 'monto_90'
+  | 'monto_100'
   | 'promo_3x2'
   | 'sorpresa';
+
+export const TIPOS_PREMIO: TipoPremioPromocion[] = [
+  'desc_5', 'desc_10', 'desc_15', 'desc_20', 'desc_50',
+  'monto_10', 'monto_20', 'monto_30', 'monto_40', 'monto_50',
+  'monto_60', 'monto_70', 'monto_80', 'monto_90', 'monto_100',
+  'promo_3x2', 'sorpresa'
+];
+
+export function esTipoPremio(valor: string): valor is TipoPremioPromocion {
+  return (TIPOS_PREMIO as string[]).includes(valor);
+}
 
 export interface PremioConfig {
   tipo: TipoPremioPromocion;
   etiqueta: string;
-  /** Probabilidad en % (admite decimales, p. ej. 0.25). Deben sumar 100. */
+  /** Probabilidad en % (mínimo 1). Deben sumar 100. */
   probabilidadPct: number;
-  /** Descuento porcentual (0–100) si aplica. */
+  /**
+   * En premios desc_* es el porcentaje.
+   * En premios monto_* es el descuento en pesos.
+   */
   porcentaje: number | null;
 }
 
@@ -28,17 +52,29 @@ export interface PremioConfig {
 export const PROBABILIDAD_ESCALA = 10_000;
 
 /**
- * Distribución experimental definitiva (suma 100%).
+ * Distribución de la ruleta (suma 100%).
+ * Ningún premio baja de 1%. Los premios chicos salen más seguido.
+ * El sorteo usa estas probabilidades; los cortes visuales son iguales.
  * No modifica premios históricos ya emitidos en BD.
  */
 export const PREMIOS_RULETA_DEFAULT: PremioConfig[] = [
-  { tipo: 'desc_5', etiqueta: '5% de descuento', probabilidadPct: 72, porcentaje: 5 },
-  { tipo: 'desc_10', etiqueta: '10% de descuento', probabilidadPct: 19, porcentaje: 10 },
+  { tipo: 'desc_5', etiqueta: '5% de descuento', probabilidadPct: 25, porcentaje: 5 },
+  { tipo: 'monto_10', etiqueta: '$10 de descuento', probabilidadPct: 16, porcentaje: 10 },
+  { tipo: 'desc_10', etiqueta: '10% de descuento', probabilidadPct: 11, porcentaje: 10 },
+  { tipo: 'monto_20', etiqueta: '$20 de descuento', probabilidadPct: 9.5, porcentaje: 20 },
+  { tipo: 'monto_30', etiqueta: '$30 de descuento', probabilidadPct: 7, porcentaje: 30 },
+  { tipo: 'monto_40', etiqueta: '$40 de descuento', probabilidadPct: 5.5, porcentaje: 40 },
   { tipo: 'desc_15', etiqueta: '15% de descuento', probabilidadPct: 5, porcentaje: 15 },
-  { tipo: 'desc_20', etiqueta: '20% de descuento', probabilidadPct: 2, porcentaje: 20 },
-  { tipo: 'desc_50', etiqueta: '50% de descuento', probabilidadPct: 0.25, porcentaje: 50 },
-  { tipo: 'promo_3x2', etiqueta: '3x2 (60 ml)', probabilidadPct: 0.25, porcentaje: null },
-  { tipo: 'sorpresa', etiqueta: 'Premio sorpresa', probabilidadPct: 1.5, porcentaje: null }
+  { tipo: 'monto_50', etiqueta: '$50 de descuento', probabilidadPct: 4, porcentaje: 50 },
+  { tipo: 'sorpresa', etiqueta: 'Premio sorpresa', probabilidadPct: 3, porcentaje: null },
+  { tipo: 'monto_60', etiqueta: '$60 de descuento', probabilidadPct: 3, porcentaje: 60 },
+  { tipo: 'desc_20', etiqueta: '20% de descuento', probabilidadPct: 2.5, porcentaje: 20 },
+  { tipo: 'promo_3x2', etiqueta: '3x2 (60 ml)', probabilidadPct: 2, porcentaje: null },
+  { tipo: 'monto_70', etiqueta: '$70 de descuento', probabilidadPct: 2, porcentaje: 70 },
+  { tipo: 'monto_80', etiqueta: '$80 de descuento', probabilidadPct: 1.5, porcentaje: 80 },
+  { tipo: 'monto_90', etiqueta: '$90 de descuento', probabilidadPct: 1, porcentaje: 90 },
+  { tipo: 'monto_100', etiqueta: '$100 de descuento', probabilidadPct: 1, porcentaje: 100 },
+  { tipo: 'desc_50', etiqueta: '50% de descuento', probabilidadPct: 1, porcentaje: 50 }
 ];
 
 export function probabilidadAPuntos(pct: number): number {
@@ -64,7 +100,7 @@ export function validarProbabilidades(premios: PremioConfig[]): void {
     );
   }
   for (const p of premios) {
-    if (!Number.isFinite(p.probabilidadPct) || p.probabilidadPct < 0) {
+    if (!Number.isFinite(p.probabilidadPct) || p.probabilidadPct < 1) {
       throw new Error(`Probabilidad inválida para ${p.tipo}.`);
     }
   }
@@ -109,7 +145,7 @@ export function seleccionarPremioPorTicket(
 
 /**
  * Selección ponderada con Web Crypto (escala 10_000).
- * La ruleta visual debe mapear ángulos con los mismos pesos.
+ * El sorteo usa estas probabilidades. Los cortes de la ruleta son iguales.
  */
 export function seleccionarPremioPonderado(
   premios: PremioConfig[] = PREMIOS_RULETA_DEFAULT
@@ -118,18 +154,18 @@ export function seleccionarPremioPonderado(
   return seleccionarPremioPorTicket(ticket, premios);
 }
 
-/** Ángulos de inicio/fin (grados) proporcionales a la probabilidad. */
+/** Ángulos de inicio/fin (grados). Cada premio ocupa el mismo corte visual. */
 export function sectoresAngularesRuleta(
   premios: PremioConfig[] = PREMIOS_RULETA_DEFAULT
 ): Array<{ tipo: TipoPremioPromocion; inicioDeg: number; finDeg: number }> {
   validarProbabilidades(premios);
-  let angulo = 0;
-  return premios.map(p => {
-    const span = (probabilidadAPuntos(p.probabilidadPct) / PROBABILIDAD_ESCALA) * 360;
-    const sector = { tipo: p.tipo, inicioDeg: angulo, finDeg: angulo + span };
-    angulo += span;
-    return sector;
-  });
+  if (!premios.length) return [];
+  const span = 360 / premios.length;
+  return premios.map((p, indice) => ({
+    tipo: p.tipo,
+    inicioDeg: indice * span,
+    finDeg: indice === premios.length - 1 ? 360 : (indice + 1) * span
+  }));
 }
 
 export function generarCodigoPremioUnico(): string {
@@ -168,7 +204,7 @@ export function subtotalLineas(lineas: LineaParaDescuento[]): number {
 }
 
 /**
- * Expande cantidades a unidades individuales para aplicar 1 descuento o 3x2.
+ * Expande cantidades a unidades individuales para repartir el descuento o aplicar 3x2.
  */
 function expandirUnidades(lineas: LineaParaDescuento[]): Array<{
   productoId: number;
@@ -266,6 +302,21 @@ export function aplicarPremioALineas(
     return r;
   }
 
+  if (tipo.startsWith('monto_')) {
+    const pesos = porcentaje ?? Number(tipo.slice('monto_'.length));
+    if (!Number.isInteger(pesos) || pesos <= 0) {
+      throw new Error('Descuento en pesos inválido.');
+    }
+    const descuento = Math.min(subtotal, pesos * 100);
+    return repartirDescuento(
+      lineas,
+      descuento,
+      descuento < pesos * 100
+        ? `$${pesos} aplicado al total; el descuento se limitó al subtotal.`
+        : `$${pesos} aplicado al total de la compra.`
+    );
+  }
+
   if (tipo === 'promo_3x2') {
     const elegibles = unidades
       .map((u, idx) => ({ u, idx }))
@@ -304,38 +355,50 @@ export function aplicarPremioALineas(
     throw new Error('Porcentaje de descuento inválido.');
   }
 
-  if (tipo === 'desc_50' && unidades.length < 2) {
-    throw new Error(
-      'El 50% requiere al menos 2 unidades elegibles en la compra.'
-    );
-  }
+  const descuento = Math.min(subtotal, Math.round((subtotal * pct) / 100));
+  return repartirDescuento(
+    lineas,
+    descuento,
+    `${pct}% aplicado al total de la compra.`
+  );
+}
 
-  // Una sola unidad: la de mayor precio (determinista).
-  let idxMax = 0;
-  for (let i = 1; i < unidades.length; i++) {
-    if (
-      unidades[i]!.precioUnitarioCentavos >
-      unidades[idxMax]!.precioUnitarioCentavos
-    ) {
-      idxMax = i;
-    }
-  }
-  const original = unidades[idxMax]!.precioUnitarioCentavos;
-  const descuentoUnidad = Math.round((original * pct) / 100);
-  const nuevo = original - descuentoUnidad;
-  unidades[idxMax] = {
-    ...unidades[idxMax]!,
-    precioUnitarioCentavos: nuevo
-  };
-  const ajustadas = comprimirUnidades(unidades);
-  const total = subtotalLineas(ajustadas);
+/**
+ * Reparte el total neto entre las unidades para que las líneas sumen el total.
+ * El inventario no cambia: solo se ajusta el precio cobrado.
+ */
+function repartirDescuento(
+  lineas: LineaParaDescuento[],
+  descuentoCentavos: number,
+  detalle: string
+): ResultadoDescuentoOperacion {
+  const subtotal = subtotalLineas(lineas);
+  const descuento = Math.max(0, Math.min(subtotal, descuentoCentavos));
+  const total = subtotal - descuento;
+  const unidades = expandirUnidades(lineas);
+  let acumuladoSubtotal = 0;
+  let acumuladoNeto = 0;
+  const netas = unidades.map(unidad => {
+    acumuladoSubtotal += unidad.precioUnitarioCentavos;
+    const netoHasta = subtotal === 0
+      ? 0
+      : Math.round((total * acumuladoSubtotal) / subtotal);
+    const precioNeto = netoHasta - acumuladoNeto;
+    acumuladoNeto = netoHasta;
+    return {
+      productoId: unidad.productoId,
+      mililitros: unidad.mililitros,
+      precioUnitarioCentavos: precioNeto
+    };
+  });
+  const ajustadas = comprimirUnidades(netas);
   const r: ResultadoDescuentoOperacion = {
     lineasAjustadas: ajustadas,
     subtotalCentavos: subtotal,
-    descuentoCentavos: subtotal - total,
+    descuentoCentavos: descuento,
     totalCentavos: total,
     unidadesInventario: contarUnidades(ajustadas),
-    detalle: `${pct}% aplicado a 1 sola unidad (de ${original} a ${nuevo} centavos).`
+    detalle
   };
   assertTotalesConsistentes(r);
   return r;

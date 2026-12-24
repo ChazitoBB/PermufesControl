@@ -1,18 +1,19 @@
 <ion-header>
   <ion-toolbar>
     <ion-buttons slot="start">
-      <ion-back-button defaultHref="/tabs/tab1" text="Inicio"></ion-back-button>
+      <ion-back-button [defaultHref]="rutaRegreso"
+        [text]="textoRegreso"></ion-back-button>
     </ion-buttons>
     <ion-title>Catálogo</ion-title>
   </ion-toolbar>
 </ion-header>
 
 <ion-content>
-  <div class="contenedor">
-    <div class="encabezado">
+  <div class="contenedor catalogo-pagina">
+    <div class="encabezado catalogo-encabezado">
       <p class="subtitulo">Inventario</p>
       <h1>Catálogo de perfumes</h1>
-      <p class="ayuda">Busca, filtra y resurtir sin duplicar productos. Sin existencias también aparecen.</p>
+      <p class="ayuda">Busca, filtra y resurte sin duplicar productos. También aparecen los que no tienen existencias.</p>
     </div>
 
     <p class="error" *ngIf="error">{{ error }}</p>
@@ -21,7 +22,7 @@
       {{ mensaje }}
     </p>
 
-    <section class="bloque">
+    <section class="bloque catalogo-filtros">
       <label for="filtroNombre">Buscar por nombre</label>
       <div class="buscador">
         <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
@@ -29,12 +30,27 @@
           placeholder="Nombre del perfume" />
       </div>
 
+      <span class="pc-kicker">Clase</span>
+      <div class="pc-chips" role="tablist" aria-label="Clase de perfume">
+        <button type="button" class="pc-chip" [class.activo]="filtroTipo === ''"
+          (click)="filtroTipo = ''">Todas</button>
+        <button type="button" class="pc-chip" [class.activo]="filtroTipo === 'normal'"
+          (click)="filtroTipo = 'normal'">Normal</button>
+        <button type="button" class="pc-chip" [class.activo]="filtroTipo === 'clasico'"
+          (click)="filtroTipo = 'clasico'">Especial clásico</button>
+        <button type="button" class="pc-chip" [class.activo]="filtroTipo === 'arabe'"
+          (click)="filtroTipo = 'arabe'">Especial árabe</button>
+      </div>
+
       <span class="pc-kicker">Categoría</span>
       <div class="pc-chips" role="tablist" aria-label="Categoría">
         <button type="button" class="pc-chip" [class.activo]="filtroCategoria === ''"
           (click)="filtroCategoria = ''">Todas</button>
-        <button type="button" class="pc-chip" *ngFor="let c of categorias"
+        <button type="button" class="pc-chip"
+          *ngFor="let c of categorias"
           [class.activo]="filtroCategoria === c"
+          [class.chip-mujer]="c === 'mujer'"
+          [class.chip-hombre]="c === 'hombre'"
           (click)="filtroCategoria = c">
           {{ etiquetaCategoria(c) }}
         </button>
@@ -59,64 +75,6 @@
       </div>
     </section>
 
-    <button type="button" class="principal" *ngIf="productos.length > 0 || mostrarAlta" (click)="mostrarAlta = !mostrarAlta">
-      <ion-icon [name]="mostrarAlta ? 'close-outline' : 'add-outline'" aria-hidden="true"></ion-icon>
-      {{ mostrarAlta ? 'Cerrar alta' : 'Alta rápida de perfume' }}
-    </button>
-
-    <section class="bloque" *ngIf="mostrarAlta">
-      <h2>Nuevo perfume + compra inicial</h2>
-      <label for="alta-nombre">Nombre</label>
-      <input id="alta-nombre" [(ngModel)]="nombre" name="nombre" />
-      <label for="alta-categoria">Categoría</label>
-      <select id="alta-categoria" [(ngModel)]="categoria" name="categoria" (ngModelChange)="alCambiarCategoria()">
-        <option *ngFor="let c of categorias" [value]="c">{{ etiquetaCategoria(c) }}</option>
-      </select>
-      <div class="dos-columnas">
-        <div>
-          <label for="alta-piezas">Piezas iniciales</label>
-          <input id="alta-piezas" type="number" min="1" [(ngModel)]="piezas" name="piezas" />
-        </div>
-        <div>
-          <label for="alta-fecha">Fecha</label>
-          <input id="alta-fecha" type="date" [(ngModel)]="fecha" name="fecha" />
-        </div>
-      </div>
-      <button type="button" class="secundario" (click)="mostrarAvanzado = !mostrarAvanzado">
-        {{ mostrarAvanzado ? 'Ocultar' : 'Mostrar' }} tamaño / concentración / costos
-      </button>
-      <ng-container *ngIf="mostrarAvanzado">
-        <label for="alta-ml">Tamaño (ml)</label>
-        <select id="alta-ml" [(ngModel)]="mililitros" name="mililitros">
-          <option [ngValue]="60">60</option>
-          <option [ngValue]="120">120</option>
-        </select>
-        <label for="alta-conc">Concentración</label>
-        <select id="alta-conc" [(ngModel)]="concentracion" name="concentracion">
-          <option *ngFor="let c of concentraciones" [value]="c">{{ c || '(vacía)' }}</option>
-        </select>
-        <label for="alta-costo">Costo unitario</label>
-        <input id="alta-costo" [(ngModel)]="costo" name="costo" />
-        <label for="alta-precio">Precio venta</label>
-        <input id="alta-precio" [(ngModel)]="precio" name="precio" />
-      </ng-container>
-      <button type="button" class="principal" [disabled]="ocupado" (click)="crearPerfume()">
-        {{ ocupado ? 'Guardando...' : 'Guardar perfume' }}
-      </button>
-    </section>
-
-    <section class="bloque" *ngIf="productoResurtir as pr">
-      <h2>Resurtir: {{ pr.nombre }}</h2>
-      <label for="resurtir-piezas">Piezas</label>
-      <input id="resurtir-piezas" type="number" min="1" [(ngModel)]="piezasResurtir" name="piezasResurtir" />
-      <label for="resurtir-costo">Costo unitario</label>
-      <input id="resurtir-costo" [(ngModel)]="costoResurtir" name="costoResurtir" />
-      <label for="resurtir-fecha">Fecha</label>
-      <input id="resurtir-fecha" type="date" [(ngModel)]="fechaResurtir" name="fechaResurtir" />
-      <button type="button" class="principal" [disabled]="ocupado" (click)="confirmarResurtir()">Confirmar compra</button>
-      <button type="button" class="secundario" (click)="productoResurtir = null">Cancelar</button>
-    </section>
-
     <div class="lista-header">
       <h2>Resultados</h2>
       <span>{{ filtrados.length }}</span>
@@ -125,11 +83,8 @@
     <div class="vacio" *ngIf="listo && productos.length === 0">
       <ion-icon name="color-palette-outline" aria-hidden="true"></ion-icon>
       <h3>Catálogo vacío</h3>
-      <p>Da de alta un perfume para empezar a resurtir.</p>
-      <button type="button" class="principal" *ngIf="!mostrarAlta" (click)="mostrarAlta = true">
-        <ion-icon name="add-outline" aria-hidden="true"></ion-icon>
-        Alta rápida de perfume
-      </button>
+      <p>Registra un perfume desde Inventario para empezar a resurtir.</p>
+      <a class="principal" routerLink="/tabs/tab3/registrar">Registrar perfume</a>
     </div>
 
     <div class="vacio" *ngIf="listo && productos.length > 0 && filtrados.length === 0">
@@ -137,26 +92,103 @@
       <h3>Sin resultados</h3>
       <p>Ningún perfume coincide con ese filtro.</p>
       <button type="button" class="secundario"
-        (click)="filtroNombre = ''; filtroCategoria = ''; filtroMl = ''; filtroConcentracion = ''">
+        (click)="filtroNombre = ''; filtroCategoria = ''; filtroMl = ''; filtroConcentracion = ''; filtroTipo = ''">
         Limpiar filtros
       </button>
     </div>
 
-    <article class="producto-card perfume" *ngFor="let p of filtrados">
-      <div class="perfume-top">
+    <p class="leyenda-genero catalogo-leyenda" *ngIf="filtrados.length > 0">
+      <span class="leyenda-mujer"><i class="punto mujer" aria-hidden="true"></i> Mujer</span>
+      <span class="leyenda-hombre"><i class="punto hombre" aria-hidden="true"></i> Hombre</span>
+    </p>
+
+    <div class="catalogo-rejilla" *ngIf="filtrados.length > 0">
+      <button type="button" class="catalogo-card"
+        *ngFor="let p of filtrados"
+        [class.mujer]="p.categoria === 'mujer'"
+        [class.hombre]="p.categoria === 'hombre'"
+        [class.sin-clasificar]="p.categoria === 'sin_clasificar'"
+        [class.sin-stock]="unidadesDe(p.id) === 0"
+        (click)="verDetalle(p)"
+        [attr.aria-label]="'Ver ' + p.nombre + ', ' + etiquetaCategoria(p.categoria)">
+        <span class="catalogo-genero">{{ etiquetaCategoria(p.categoria) }}</span>
         <strong>{{ p.nombre }}</strong>
-        <span class="pc-badge" [class.pc-badge-ok]="unidadesDe(p.id) > 0"
-          [class.pc-badge-warn]="unidadesDe(p.id) === 0">
-          {{ unidadesDe(p.id) }} uds.
+        <span class="catalogo-meta">
+          <span>{{ p.mililitros }} ml</span>
+          <span class="uds" [class.cero]="unidadesDe(p.id) === 0">
+            {{ unidadesDe(p.id) === 0 ? 'Sin stock' : unidadesDe(p.id) + ' uds.' }}
+          </span>
         </span>
-      </div>
-      <span>{{ etiquetaCategoria(p.categoria) }} · {{ p.mililitros }} ml · {{ p.concentracion || '—' }}</span>
-      <span>{{ formatoMXN(p.precio_venta_centavos) }}</span>
-      <button type="button" class="secundario" (click)="abrirResurtir(p)">
-        <ion-icon name="refresh-outline" aria-hidden="true"></ion-icon>
-        Comprar más
       </button>
-    </article>
+    </div>
+
+    <div class="pc-overlay ficha" *ngIf="productoDetalle as p" animate.enter="pc-overlay-entra" animate.leave="pc-overlay-sale" (click)="cerrarDetalle()">
+      <div class="pc-modal ficha" role="dialog" aria-modal="true"
+        [attr.aria-label]="p.nombre"
+        [class.mujer]="p.categoria === 'mujer'"
+        [class.hombre]="p.categoria === 'hombre'"
+        (click)="$event.stopPropagation()">
+        <div class="ficha-cabeza">
+          <button type="button" class="ficha-cerrar" (click)="cerrarDetalle()" aria-label="Cerrar">
+            <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
+          </button>
+          <div class="producto-header">
+            <h3>{{ p.nombre }}</h3>
+            <span class="presentacion">{{ p.mililitros }} ml</span>
+          </div>
+        </div>
+
+        <div class="ficha-cuerpo">
+        <div class="ficha-meta">
+          <span>
+            {{ etiquetaCategoria(p.categoria) }}
+            · {{ etiquetaTipoProducto(p.tipo_producto, p.condicion_especial) }}
+            <ng-container *ngIf="p.concentracion"> · {{ p.concentracion }}</ng-container>
+          </span>
+          <span *ngIf="p.tipo_producto !== 'especial' && p.sigue_tarifa_general === 1">Tarifa general</span>
+          <span *ngIf="p.tipo_producto !== 'especial' && p.sigue_tarifa_general !== 1">Precio individual</span>
+        </div>
+
+        <div class="ficha-pie">
+          <div>
+            <small>Precio de venta</small>
+            <strong>{{ formatoMXN(p.precio_venta_centavos) }}</strong>
+          </div>
+          <div>
+            <small>Unidades</small>
+            <strong [class.positivo]="unidadesDe(p.id) > 0"
+                    [class.saldo-pendiente]="unidadesDe(p.id) === 0">
+              {{ unidadesDe(p.id) }}
+            </strong>
+          </div>
+        </div>
+
+        <button type="button" class="secundario" *ngIf="productoResurtir?.id !== p.id"
+          (click)="abrirResurtir(p)">
+          <ion-icon name="refresh-outline" aria-hidden="true"></ion-icon>
+          Comprar más
+        </button>
+
+        <form class="formulario-compra" *ngIf="productoResurtir?.id === p.id"
+          animate.enter="pc-panel-entra" animate.leave="pc-panel-sale"
+          (ngSubmit)="confirmarResurtir()">
+          <h4>Resurtir: {{ p.nombre }}</h4>
+          <label for="resurtir-piezas">Piezas</label>
+          <input id="resurtir-piezas" type="number" min="1" [(ngModel)]="piezasResurtir" name="piezasResurtir" />
+          <label for="resurtir-costo">Costo unitario</label>
+          <input id="resurtir-costo" [(ngModel)]="costoResurtir" name="costoResurtir" />
+          <label for="resurtir-fecha">Fecha</label>
+          <input id="resurtir-fecha" type="date" [(ngModel)]="fechaResurtir" name="fechaResurtir" />
+          <button type="submit" class="principal" [disabled]="ocupado">
+            {{ ocupado ? 'Guardando...' : 'Confirmar compra' }}
+          </button>
+          <button type="button" class="secundario" [disabled]="ocupado" (click)="productoResurtir = null">
+            Cancelar
+          </button>
+        </form>
+        </div>
+      </div>
+    </div>
 
     <p class="enlace-inicio"><a routerLink="/tabs/tab3">Ir a Inventario</a></p>
   </div>

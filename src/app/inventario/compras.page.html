@@ -1,0 +1,92 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button *ngIf="!desdeMenu" [defaultHref]="rutaInventario" text="Inventario"></ion-back-button>
+      <button type="button" class="volver-barra" *ngIf="desdeMenu" (click)="volverInicio()" aria-label="Volver al inicio">
+        <ion-icon name="arrow-back-outline" aria-hidden="true"></ion-icon>
+        Inicio
+      </button>
+    </ion-buttons>
+    <ion-title>Historial de compras</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <div class="contenedor inv-pagina">
+    <div class="encabezado inv-encabezado">
+      <p class="subtitulo">{{ desdeMenu ? 'Inicio' : 'Inventario' }}</p>
+      <h1>Historial de compras</h1>
+      <p>Toca una fecha para ver los perfumes comprados ese día.</p>
+    </div>
+
+    <p class="error" *ngIf="errorCarga">{{ errorCarga }}</p>
+    <div class="pc-loading" *ngIf="cargando">
+      <span class="pc-spinner" aria-hidden="true"></span>
+      <p>Cargando compras...</p>
+    </div>
+
+    <ng-container *ngIf="!cargando && !errorCarga">
+      <a class="btn-principal" routerLink="/tabs/tab3/stock">
+        <ion-icon name="cube-outline" aria-hidden="true"></ion-icon>
+        Reponer desde Ver stock
+      </a>
+
+      <section class="inv-seccion inv-panel" aria-labelledby="historial-compras-titulo">
+        <div class="inv-seccion-cabeza">
+          <h2 id="historial-compras-titulo">Compras por fecha</h2>
+          <span class="inv-conteo">{{ comprasPorFecha.length }}</span>
+        </div>
+
+        <div class="inv-filtro-activo" *ngIf="productoFiltro as filtro">
+          <span>Movimientos de {{ filtro.nombre }} ({{ filtro.mililitros }} ml)</span>
+          <button type="button" class="inv-enlace" (click)="limpiarFiltroHistorial()">Ver todas</button>
+        </div>
+
+        <div class="vacio" *ngIf="comprasVisibles.length === 0">
+          <ion-icon name="time-outline" aria-hidden="true"></ion-icon>
+          <h3>Sin compras</h3>
+          <p>Todavía no hay entradas registradas.</p>
+        </div>
+
+        <article class="inv-fecha" *ngFor="let grupo of comprasPorFecha" [class.abierta]="fechaAbierta(grupo.fecha)">
+          <button type="button" class="inv-fecha-cabeza"
+            (click)="alternarFecha(grupo.fecha)"
+            [attr.aria-expanded]="fechaAbierta(grupo.fecha)"
+            [attr.aria-label]="'Compras del ' + formatoFechaHistorial(grupo.fecha)">
+            <span class="inv-fecha-texto">
+              <strong>{{ formatoFechaHistorial(grupo.fecha) }}</strong>
+              <small>
+                {{ grupo.entradas }} {{ grupo.entradas === 1 ? 'compra' : 'compras' }}
+                · {{ grupo.unidades }} uds.
+                <ng-container *ngIf="grupo.totalCentavos != null">
+                  · {{ formatoMXN(grupo.totalCentavos) }}
+                </ng-container>
+              </small>
+            </span>
+            <ion-icon class="inv-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+          </button>
+
+          <div class="inv-fecha-detalle" *ngIf="fechaAbierta(grupo.fecha)" animate.enter="pc-panel-entra" animate.leave="pc-panel-sale">
+            <div class="inv-compra" *ngFor="let compra of grupo.compras">
+              <div class="inv-compra-info">
+                <strong>{{ compra.nombre }}</strong>
+                <small>{{ compra.mililitros }} ml</small>
+                <small *ngIf="costoCompraHistorial(compra) != null">
+                  Costo unitario {{ formatoMXN(costoCompraHistorial(compra)!) }}
+                  · Total {{ formatoMXN(costoCompraHistorial(compra)! * compra.cantidad) }}
+                </small>
+                <small *ngIf="costoCompraHistorial(compra) == null">Costo no disponible</small>
+              </div>
+              <strong class="inv-cantidad">+{{ compra.cantidad }} uds.</strong>
+            </div>
+          </div>
+        </article>
+      </section>
+    </ng-container>
+
+    <button type="button" class="btn-cancelar" (click)="desdeMenu ? volverInicio() : volverInventario()">
+      <ion-icon name="arrow-back-outline" aria-hidden="true"></ion-icon>
+      {{ desdeMenu ? 'Volver al inicio' : 'Volver a Inventario' }}
+    </button>
+  </div>
+</ion-content>

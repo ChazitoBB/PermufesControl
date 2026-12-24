@@ -1,0 +1,184 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="rutaClientes" text="Clientes"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Historial</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <div class="contenedor inv-pagina">
+    <div class="encabezado inv-encabezado">
+      <p class="subtitulo">Clientes</p>
+      <h1>Historial</h1>
+      <p *ngIf="cliente">{{ cliente.nombre }}</p>
+    </div>
+
+    <p class="error" *ngIf="errorCarga">{{ errorCarga }}</p>
+    <p class="error" *ngIf="error">{{ error }}</p>
+    <div class="pc-loading" *ngIf="cargando">
+      <span class="pc-spinner" aria-hidden="true"></span>
+      <p>Cargando historial...</p>
+    </div>
+
+    <ng-container *ngIf="!cargando && !errorCarga && cliente">
+      <div class="venta-cifras historial-resumen" animate.enter="pc-panel-entra">
+        <div class="venta-cifra venta-cifra-total">
+          <small>Compras</small>
+          <strong>{{ formatoMXN(totalCompras) }}</strong>
+        </div>
+        <div class="venta-cifra venta-cifra-pago">
+          <small>Pagado</small>
+          <strong>{{ formatoMXN(totalPagado) }}</strong>
+        </div>
+        <div class="venta-cifra venta-cifra-debe" [class.liquidada]="saldoCentavos <= 0">
+          <small>Saldo</small>
+          <strong>{{ formatoMXN(saldoCentavos) }}</strong>
+        </div>
+      </div>
+
+      <div class="venta-pasos historial-categorias" role="tablist" aria-label="Historial del cliente">
+        <button type="button" class="venta-paso" role="tab"
+          [class.activo]="categoria === 'ventas'" [attr.aria-selected]="categoria === 'ventas'"
+          (click)="cambiarCategoria('ventas')">
+          <span>{{ ventas.length }}</span>
+          Ventas
+        </button>
+        <button type="button" class="venta-paso" role="tab"
+          [class.activo]="categoria === 'abonos'" [attr.aria-selected]="categoria === 'abonos'"
+          (click)="cambiarCategoria('abonos')">
+          <span>{{ abonos.length }}</span>
+          Abonos
+        </button>
+      </div>
+
+      <section *ngIf="categoria === 'ventas'" animate.enter="pc-panel-entra" animate.leave="pc-panel-sale">
+        <div class="vacio" *ngIf="ventas.length === 0">
+          <ion-icon name="cart-outline" aria-hidden="true"></ion-icon>
+          <h3>Sin ventas</h3>
+          <p>Este cliente todavía no tiene compras.</p>
+        </div>
+
+        <button type="button" class="historial-card"
+          *ngFor="let venta of ventas"
+          animate.enter="venta-linea-entra"
+          (click)="abrirVenta(venta)">
+          <span class="historial-card-top">
+            <strong>{{ formatoFecha(venta.fecha) }}</strong>
+            <span class="historial-badge"
+              [class.contado]="venta.deContado"
+              [class.abonos]="!venta.deContado && venta.pendienteCentavos <= 0"
+              [class.pendiente]="venta.pendienteCentavos > 0">
+              {{ etiquetaVenta(venta) }}
+            </span>
+          </span>
+          <span class="historial-card-meta">
+            {{ venta.lineas_count }} {{ venta.lineas_count === 1 ? 'perfume' : 'perfumes' }}
+            <ng-container *ngIf="textoAbonosVenta(venta)"> · {{ textoAbonosVenta(venta) }}</ng-container>
+            <ng-container *ngIf="venta.descuento_centavos > 0"> · Descuento {{ formatoMXN(venta.descuento_centavos) }}</ng-container>
+          </span>
+          <span class="historial-card-montos">
+            <strong>{{ formatoMXN(venta.total_centavos) }}</strong>
+            <small *ngIf="venta.pendienteCentavos > 0">Pendiente {{ formatoMXN(venta.pendienteCentavos) }}</small>
+            <small class="pagada" *ngIf="venta.pendienteCentavos <= 0">Pagada</small>
+          </span>
+        </button>
+      </section>
+
+      <section *ngIf="categoria === 'abonos'" animate.enter="pc-panel-entra" animate.leave="pc-panel-sale">
+        <div class="vacio" *ngIf="abonos.length === 0">
+          <ion-icon name="wallet-outline" aria-hidden="true"></ion-icon>
+          <h3>Sin abonos</h3>
+          <p>Este cliente todavía no tiene pagos registrados.</p>
+        </div>
+
+        <article class="historial-abono" *ngFor="let abono of abonos" animate.enter="venta-linea-entra">
+          <span>
+            <strong>{{ abono.concepto }}</strong>
+            <small>{{ formatoFecha(abono.fecha) }}</small>
+          </span>
+          <strong [class.inicial]="abono.concepto === 'Pago inicial'">{{ formatoMXN(abono.importe_centavos) }}</strong>
+        </article>
+      </section>
+    </ng-container>
+  </div>
+
+  <div class="pc-overlay ficha" *ngIf="ventaAbierta as venta"
+    animate.enter="pc-overlay-entra" animate.leave="pc-overlay-sale"
+    (click)="cerrarVenta()">
+    <div class="pc-modal ficha historial-detalle" role="dialog" aria-modal="true"
+      aria-label="Detalle de la venta" (click)="$event.stopPropagation()">
+      <div class="ficha-cabeza">
+        <button type="button" class="ficha-cerrar" (click)="cerrarVenta()" aria-label="Cerrar">
+          <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
+        </button>
+        <div class="producto-header">
+          <h3>Venta del {{ formatoFecha(venta.fecha) }}</h3>
+          <span class="historial-badge"
+            [class.contado]="venta.deContado"
+            [class.abonos]="!venta.deContado && venta.pendienteCentavos <= 0"
+            [class.pendiente]="venta.pendienteCentavos > 0">
+            {{ etiquetaVenta(venta) }}
+          </span>
+        </div>
+      </div>
+      <div class="ficha-cuerpo">
+        <div class="pc-loading" *ngIf="cargandoDetalle">
+          <span class="pc-spinner" aria-hidden="true"></span>
+          <p>Cargando detalle...</p>
+        </div>
+
+        <div class="historial-linea" *ngFor="let linea of detalle?.lineas || []">
+          <span>
+            <strong>{{ linea.producto }} · {{ linea.mililitros }} ml</strong>
+            <small>{{ linea.cantidad }} × {{ formatoMXN(linea.precio_unitario_centavos) }}</small>
+          </span>
+          <strong>{{ formatoMXN(linea.total_centavos) }}</strong>
+        </div>
+
+        <div class="historial-ajuste" *ngIf="venta.descuento_centavos > 0">
+          <span>Subtotal</span>
+          <strong>{{ formatoMXN(venta.subtotal_centavos) }}</strong>
+          <span>Descuento{{ venta.promocion_codigo ? ' ' + venta.promocion_codigo : '' }}</span>
+          <strong>−{{ formatoMXN(venta.descuento_centavos) }}</strong>
+        </div>
+
+        <div class="venta-cifras historial-detalle-cifras">
+          <div class="venta-cifra venta-cifra-total">
+            <small>Total</small>
+            <strong>{{ formatoMXN(venta.total_centavos) }}</strong>
+          </div>
+          <div class="venta-cifra venta-cifra-pago">
+            <small>Pagado</small>
+            <strong>{{ formatoMXN(venta.abonadoCentavos) }}</strong>
+          </div>
+          <div class="venta-cifra venta-cifra-debe" [class.liquidada]="venta.pendienteCentavos <= 0">
+            <small>Pendiente</small>
+            <strong>{{ formatoMXN(venta.pendienteCentavos) }}</strong>
+          </div>
+        </div>
+
+        <div class="historial-pagos">
+          <h4>{{ venta.deContado ? 'Pago de contado' : 'Registro de pagos' }}</h4>
+          <p class="venta-vacia">{{ textoPagos(venta) }}</p>
+
+          <div class="historial-pago" *ngIf="venta.pago_inicial_centavos > 0">
+            <span>
+              <strong>Pago inicial</strong>
+              <small>{{ formatoFecha(venta.fecha) }}</small>
+            </span>
+            <strong>{{ formatoMXN(venta.pago_inicial_centavos) }}</strong>
+          </div>
+          <div class="historial-pago" *ngFor="let pago of venta.pagos; let i = index">
+            <span>
+              <strong>Abono {{ i + 1 }}</strong>
+              <small>{{ formatoFecha(pago.fecha) }}</small>
+            </span>
+            <strong>{{ formatoMXN(pago.importeCentavos) }}</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</ion-content>

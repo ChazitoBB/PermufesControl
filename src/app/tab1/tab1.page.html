@@ -1,5 +1,10 @@
 <ion-header [translucent]="true">
   <ion-toolbar>
+    <ion-buttons slot="start">
+      <button type="button" class="menu-boton" (click)="abrirMenu()" aria-label="Abrir menú">
+        <ion-icon name="menu-outline" aria-hidden="true"></ion-icon>
+      </button>
+    </ion-buttons>
     <ion-title>PerfumesControl</ion-title>
   </ion-toolbar>
 </ion-header>
@@ -23,7 +28,7 @@
     </p>
 
     <ng-container *ngIf="!cargando && !error && resumen as r">
-      <div class="tarjetas">
+      <div class="tarjetas" animate.enter="pc-panel-entra">
         <div class="tarjeta tono-violeta">
           <div class="tarjeta-top">
             <ion-icon name="cash-outline" aria-hidden="true"></ion-icon>
@@ -70,10 +75,30 @@
         <em>Ver historial de diezmos</em>
       </a>
 
-      <div class="seccion">
-        <div class="tarjeta-top seccion-titulo">
-          <ion-icon name="trending-up-outline" aria-hidden="true"></ion-icon>
-          <h2>Rentabilidad</h2>
+      <div class="seccion rentabilidad-seccion">
+        <div class="rentabilidad-cabeza">
+          <div class="tarjeta-top seccion-titulo">
+            <ion-icon name="trending-up-outline" aria-hidden="true"></ion-icon>
+            <h2>Rentabilidad</h2>
+          </div>
+          <div class="ruleta-ayuda-ancla rentabilidad-ayuda">
+            <button type="button" class="ruleta-ayuda-boton"
+              [class.activo]="ayudaAbierta"
+              [attr.aria-expanded]="ayudaAbierta"
+              aria-controls="rentabilidad-ayuda"
+              aria-label="Ver ayuda de rentabilidad"
+              (click)="alternarAyuda()">
+              <ion-icon name="help-circle-outline" aria-hidden="true"></ion-icon>
+            </button>
+            <div id="rentabilidad-ayuda" class="ruleta-ayuda-globo" *ngIf="ayudaAbierta"
+              role="dialog" aria-label="Ayuda de rentabilidad"
+              animate.enter="ruleta-globo-entra" animate.leave="ruleta-globo-sale"
+              (click)="$event.stopPropagation()">
+              <p>Las tarjetas superiores usan el día {{ r.fecha }}.</p>
+              <p>La ganancia bruta acumula todas las ventas con costos FIFO.</p>
+              <p>El diezmo es el 10% de las ventas netas de la semana, después de descuentos (domingo a sábado, Ciudad de México).</p>
+            </div>
+          </div>
         </div>
         <div class="resumen">
           <div>
@@ -85,13 +110,9 @@
             <strong>{{ formatoMXN(r.ganancia_potencial_inventario_centavos) }}</strong>
           </div>
         </div>
-        <p class="nota">
-          Las tarjetas superiores usan el día {{ r.fecha }}.
-          La ganancia bruta acumula todas las ventas con costos FIFO.
-          El diezmo es el 10% de las ventas netas de la semana, después de descuentos
-          (domingo a sábado, Ciudad de México).
-        </p>
       </div>
+      <button type="button" class="ruleta-ayuda-capa" *ngIf="ayudaAbierta"
+        aria-label="Cerrar ayuda" (click)="cerrarAyuda()"></button>
     </ng-container>
 
     <div class="vacio" *ngIf="!cargando && !error && !resumen">
@@ -99,29 +120,81 @@
       <p>No hay datos de resumen disponibles.</p>
     </div>
 
-    <h2 class="lista-header">Accesos</h2>
-    <nav class="accesos" aria-label="Accesos rápidos">
-      <a class="acceso" routerLink="/catalogo">
-        <ion-icon name="color-palette-outline" aria-hidden="true"></ion-icon>
-        <span>Catálogo</span>
-        <small>Buscar, filtrar y resurtir</small>
-      </a>
-      <a class="acceso" routerLink="/encargos">
-        <ion-icon name="clipboard-outline" aria-hidden="true"></ion-icon>
-        <span>Encargos</span>
-        <small>Pedidos pendientes</small>
-      </a>
-      <a class="acceso" routerLink="/ruleta">
-        <ion-icon name="disc-outline" aria-hidden="true"></ion-icon>
-        <span>Ruleta</span>
-        <small>Premios de prueba</small>
-      </a>
-      <a class="acceso" routerLink="/configuracion">
-        <ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>
-        <span>Respaldos</span>
-        <small>Exportar y restaurar</small>
-      </a>
-    </nav>
-
+    <p class="version-app">Versión {{ versionApp }}</p>
   </div>
 </ion-content>
+
+<div class="menu-capa" *ngIf="menuAbierto"
+  animate.enter="menu-capa-entra" animate.leave="menu-capa-sale"
+  (click)="cerrarMenu()">
+  <aside class="menu-lateral" role="dialog" aria-modal="true" aria-label="Menú de la app"
+    animate.enter="menu-lateral-entra" animate.leave="menu-lateral-sale"
+    (click)="$event.stopPropagation()">
+    <div class="menu-lateral-cabeza">
+      <div>
+        <p class="subtitulo">PerfumesControl</p>
+        <h2>Menú</h2>
+      </div>
+      <button type="button" class="menu-cerrar" (click)="cerrarMenu()" aria-label="Cerrar menú">
+        <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
+      </button>
+    </div>
+
+    <nav class="menu-lateral-lista" aria-label="Accesos">
+      <a class="menu-lateral-item" routerLink="/catalogo" (click)="cerrarMenu()">
+        <span class="menu-lateral-icono" aria-hidden="true">
+          <ion-icon name="color-palette-outline"></ion-icon>
+        </span>
+        <span>
+          <strong>Catálogo</strong>
+          <small>Buscar, filtrar y resurtir</small>
+        </span>
+      </a>
+      <a class="menu-lateral-item" routerLink="/encargos" (click)="cerrarMenu()">
+        <span class="menu-lateral-icono" aria-hidden="true">
+          <ion-icon name="clipboard-outline"></ion-icon>
+        </span>
+        <span>
+          <strong>Encargos</strong>
+          <small>Pedidos pendientes</small>
+        </span>
+      </a>
+      <a class="menu-lateral-item" routerLink="/su" (click)="cerrarMenu()">
+        <span class="menu-lateral-icono" aria-hidden="true">
+          <ion-icon name="shield-checkmark-outline"></ion-icon>
+        </span>
+        <span>
+          <strong>SU</strong>
+          <small>Limpieza, pruebas y giros</small>
+        </span>
+      </a>
+      <a class="menu-lateral-item" routerLink="/precios-base" (click)="cerrarMenu()">
+        <span class="menu-lateral-icono" aria-hidden="true">
+          <ion-icon name="pricetags-outline"></ion-icon>
+        </span>
+        <span>
+          <strong>Precios base</strong>
+          <small>Costo, precio y concentrado</small>
+        </span>
+      </a>
+      <a class="menu-lateral-item" routerLink="/configuracion" (click)="cerrarMenu()">
+        <span class="menu-lateral-icono" aria-hidden="true">
+          <ion-icon name="shield-checkmark-outline"></ion-icon>
+        </span>
+        <span>
+          <strong>Respaldos</strong>
+          <small>Exportar y restaurar</small>
+        </span>
+      </a>
+      <a class="menu-lateral-item" routerLink="/compras" (click)="cerrarMenu()">
+        <span class="menu-lateral-icono" aria-hidden="true">
+          <ion-icon name="swap-horizontal-outline"></ion-icon>
+        </span>
+        <span>
+          <strong>Historial de compras</strong>
+          <small>Consulta entradas y movimientos</small>
+        </span>
+      </a>
+    </nav>
+  </aside>
+</div>

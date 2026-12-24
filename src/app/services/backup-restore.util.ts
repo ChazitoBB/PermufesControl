@@ -18,7 +18,8 @@ export const ORDEN_BORRADO_RESTAURACION: NombreTablaRespaldo[] = [
   'abonos',
   'compras',
   'productos',
-  'clientes'
+  'clientes',
+  'ajustes_precio'
 ];
 
 /** Inserción en orden seguro respecto a FKs. */
@@ -33,7 +34,8 @@ export const ORDEN_INSERCION_RESTAURACION: NombreTablaRespaldo[] = [
   'encargos',
   'promocion_codigos',
   'promocion_canjes',
-  'ruleta_giros'
+  'ruleta_giros',
+  'ajustes_precio'
 ];
 
 export function construirInsertSql(

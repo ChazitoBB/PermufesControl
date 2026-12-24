@@ -23,13 +23,28 @@ export const routes: Routes = [
       import('./catalogo/catalogo.page').then((m) => m.CatalogoPage),
   },
   {
+    path: 'compras',
+    loadComponent: () =>
+      import('./inventario/compras.page').then((m) => m.ComprasPage),
+  },
+  {
     path: 'encargos',
     loadComponent: () =>
       import('./encargos/encargos.page').then((m) => m.EncargosPage),
   },
   {
     path: 'ruleta',
+    redirectTo: '/tabs/tab4',
+    pathMatch: 'full'
+  },
+  {
+    path: 'su',
     loadComponent: () =>
-      import('./ruleta/ruleta.page').then((m) => m.RuletaPage),
+      import('./inventario/su.page').then((m) => m.SuPage),
+  },
+  {
+    path: 'precios-base',
+    loadComponent: () =>
+      import('./precios-base/precios-base.page').then((m) => m.PreciosBasePage),
   },
 ];

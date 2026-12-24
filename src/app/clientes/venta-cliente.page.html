@@ -1,0 +1,233 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="rutaClientes" text="Clientes"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Registrar venta</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <div class="contenedor inv-pagina">
+    <div class="encabezado inv-encabezado">
+      <p class="subtitulo">Clientes</p>
+      <h1>Venta</h1>
+      <p *ngIf="cliente">{{ cliente.nombre }} · {{ saldoCentavos > 0 ? 'Saldo pendiente ' + formatoMXN(saldoCentavos) : 'Cuenta liquidada' }}</p>
+    </div>
+
+    <p class="error" *ngIf="errorCarga">{{ errorCarga }}</p>
+    <p class="error" *ngIf="error">{{ error }}</p>
+    <div class="pc-loading" *ngIf="cargando">
+      <span class="pc-spinner" aria-hidden="true"></span>
+      <p>Cargando stock...</p>
+    </div>
+
+    <ng-container *ngIf="!cargando && !errorCarga && cliente">
+      <section class="venta-resumen" animate.enter="pc-panel-entra">
+        <div class="lista-header">
+          <h2>Selección</h2>
+          <span>{{ piezasSeleccionadas }}</span>
+        </div>
+        <p class="venta-vacia" *ngIf="carrito.length === 0">Todavía no hay perfumes en esta venta.</p>
+        <button type="button" class="venta-linea" *ngFor="let linea of carrito"
+          animate.enter="venta-linea-entra"
+          (click)="abrirPerfumePorId(linea.productoId)">
+          <span>
+            <strong>{{ linea.nombre }} · {{ linea.mililitros }} ml</strong>
+            <small>{{ linea.cantidad }} × {{ formatoMXN(linea.precioCentavos) }}</small>
+          </span>
+          <strong>{{ formatoMXN(linea.cantidad * linea.precioCentavos) }}</strong>
+        </button>
+        <button type="button" class="secundario venta-agregar" (click)="abrirCatalogo()">
+          {{ carrito.length > 0 ? 'Agregar otro perfume' : 'Seleccionar perfumes' }}
+        </button>
+
+        <ng-container *ngIf="carrito.length > 0">
+        <div class="pc-promo venta-promo" [class.abierto]="descuentoAbierto">
+          <button type="button" class="venta-descuento-toggle" (click)="alternarDescuento()"
+            [attr.aria-expanded]="descuentoAbierto" aria-controls="venta-descuento-cuerpo">
+            <span class="tarjeta-top">
+              <ion-icon name="pricetags-outline" aria-hidden="true"></ion-icon>
+              <span>
+                <strong>Descuento</strong>
+                <small *ngIf="descuentoCentavos > 0">−{{ formatoMXN(descuentoCentavos) }}</small>
+                <small *ngIf="!premioVista.ok">{{ premioVista.error }}</small>
+                <small *ngIf="premioVista.ok && descuentoCentavos === 0 && codigoPremio.trim()">{{ codigoPremio.trim() }}</small>
+              </span>
+            </span>
+            <ion-icon [name]="descuentoAbierto ? 'chevron-up-outline' : 'chevron-down-outline'" aria-hidden="true"></ion-icon>
+          </button>
+          <div id="venta-descuento-cuerpo" class="venta-descuento-cuerpo" *ngIf="descuentoAbierto"
+            animate.enter="venta-bloque-entra" animate.leave="pc-panel-sale">
+            <label for="venta-codigo">Opcional, 1 por venta</label>
+            <input id="venta-codigo" type="text" name="codigoPremio"
+              [(ngModel)]="codigoPremio" (ngModelChange)="alCambiarCodigo()"
+              placeholder="PC-...." autocomplete="off" />
+            <div class="venta-codigos" *ngIf="codigosDisponibles.length > 0">
+              <button type="button" class="pc-chip" *ngFor="let codigo of codigosDisponibles"
+                [class.activo]="codigoPremio.trim().toUpperCase() === codigo.codigo.toUpperCase()"
+                (click)="usarCodigo(codigo.codigo)">
+                {{ codigo.codigo }} · {{ codigo.etiqueta }}
+              </button>
+            </div>
+            <p class="venta-promo-detalle" *ngIf="premioVista.ok && premioVista.detalle">
+              {{ premioVista.detalle }}
+            </p>
+            <p class="error" *ngIf="!premioVista.ok">{{ premioVista.error }}</p>
+          </div>
+        </div>
+
+        <label for="pago-venta">Pago inicial ($)</label>
+        <input id="pago-venta" name="pagoInicial" type="text" inputmode="decimal"
+          [(ngModel)]="pagoInicial" (ngModelChange)="marcarPago()" />
+
+        <ng-container *ngFor="let marca of marcasPulso; trackBy: seguirPulso">
+          <div class="venta-ajuste" *ngIf="descuentoCentavos > 0">
+            <div class="venta-cifra venta-cifra-sub">
+              <small>Subtotal</small>
+              <strong>{{ formatoMXN(subtotalCentavos) }}</strong>
+            </div>
+            <div class="venta-cifra venta-cifra-descuento">
+              <small>Descuento</small>
+              <strong>−{{ formatoMXN(descuentoCentavos) }}</strong>
+            </div>
+          </div>
+          <div class="venta-cifras" animate.enter="venta-bloque-entra">
+            <div class="venta-cifra venta-cifra-total">
+              <small>Total</small>
+              <strong>{{ formatoMXN(totalCentavos) }}</strong>
+            </div>
+            <div class="venta-cifra venta-cifra-pago">
+              <small>Pago</small>
+              <strong>{{ formatoMXN(pagoCentavosVista) }}</strong>
+            </div>
+            <div class="venta-cifra venta-cifra-debe" [class.liquidada]="debeCentavos <= 0">
+              <small>Queda a deber</small>
+              <strong>{{ formatoMXN(debeCentavos) }}</strong>
+            </div>
+          </div>
+        </ng-container>
+
+        <button type="button" class="btn-principal" [disabled]="guardando || !premioVista.ok" (click)="confirmarVenta()">
+          {{ guardando ? 'Guardando...' : 'Confirmar venta' }}
+        </button>
+        </ng-container>
+      </section>
+    </ng-container>
+  </div>
+
+  <div class="pc-overlay ficha venta-catalogo-fondo" *ngIf="catalogoAbierto"
+    animate.enter="pc-overlay-entra" animate.leave="pc-overlay-sale"
+    (click)="cerrarCatalogo()">
+    <div class="pc-modal ficha venta-catalogo" role="dialog" aria-modal="true"
+      aria-label="Seleccionar perfumes" (click)="$event.stopPropagation()">
+      <div class="ficha-cabeza">
+        <button type="button" class="ficha-cerrar" (click)="cerrarCatalogo()" aria-label="Cerrar">
+          <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
+        </button>
+        <div class="producto-header">
+          <h3>Seleccionar perfumes</h3>
+          <span class="presentacion">{{ productosVisibles.length }}</span>
+        </div>
+      </div>
+      <div class="ficha-cuerpo venta-catalogo-cuerpo">
+        <label class="inv-oculto" for="buscar-venta">Buscar perfume</label>
+        <div class="buscador inv-buscador">
+          <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+          <input id="buscar-venta" name="busqueda" type="search"
+            placeholder="Buscar perfume"
+            [(ngModel)]="busqueda" autocomplete="off" />
+        </div>
+
+        <div class="pc-chips inv-filtros" role="tablist" aria-label="Género">
+          <button type="button" class="pc-chip" role="tab" [class.activo]="filtroGenero === ''"
+            (click)="filtroGenero = ''">Todos</button>
+          <button type="button" class="pc-chip" role="tab" [class.activo]="filtroGenero === 'hombre'"
+            (click)="filtroGenero = 'hombre'">Hombre</button>
+          <button type="button" class="pc-chip" role="tab" [class.activo]="filtroGenero === 'mujer'"
+            (click)="filtroGenero = 'mujer'">Mujer</button>
+        </div>
+
+        <div class="vacio" *ngIf="productosVisibles.length === 0">
+          <ion-icon name="cube-outline" aria-hidden="true"></ion-icon>
+          <h3>Sin piezas disponibles</h3>
+          <p>No hay perfumes con existencias para esta búsqueda.</p>
+        </div>
+
+        <div class="inv-stock-lista inv-stock-rejilla" *ngIf="productosVisibles.length > 0">
+          <button type="button" class="inv-stock-card venta-stock-card"
+            *ngFor="let producto of productosVisibles"
+            [class.mujer]="producto.categoria === 'mujer'"
+            [class.hombre]="producto.categoria === 'hombre'"
+            [class.elegido]="enCarrito(producto.id) > 0"
+            [disabled]="disponibles(producto.id) === 0 && enCarrito(producto.id) === 0"
+            (click)="abrirPerfume(producto)"
+            [attr.aria-label]="'Seleccionar ' + producto.nombre">
+            <strong>{{ producto.nombre }}</strong>
+            <span class="inv-stock-meta">
+              <span>{{ producto.mililitros }} ml</span>
+              <span>{{ etiquetaCorta(producto.categoria) }}</span>
+            </span>
+            <span class="inv-stock-uds">{{ disponibles(producto.id) }} uds.</span>
+            <span class="venta-precio">{{ formatoMXN(producto.precio_venta_centavos) }}</span>
+            <span class="venta-elegido" *ngIf="enCarrito(producto.id) > 0">{{ enCarrito(producto.id) }} en la venta</span>
+          </button>
+        </div>
+
+        <div class="venta-continuar" *ngIf="carrito.length > 0">
+          <p>{{ piezasSeleccionadas }} {{ piezasSeleccionadas === 1 ? 'pieza' : 'piezas' }} · {{ formatoMXN(subtotalCentavos) }}</p>
+          <button type="button" class="btn-principal" (click)="cerrarCatalogo()">Listo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pc-overlay ficha venta-cantidad-fondo" *ngIf="productoElegido as elegido"
+    animate.enter="pc-overlay-entra" animate.leave="pc-overlay-sale"
+    (click)="cerrarPerfume()">
+    <div class="pc-modal ficha" role="dialog" aria-modal="true"
+      [attr.aria-label]="elegido.nombre"
+      [class.mujer]="elegido.categoria === 'mujer'"
+      [class.hombre]="elegido.categoria === 'hombre'"
+      (click)="$event.stopPropagation()">
+      <div class="ficha-cabeza">
+        <button type="button" class="ficha-cerrar" (click)="cerrarPerfume()" aria-label="Cerrar">
+          <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
+        </button>
+        <div class="producto-header">
+          <h3>{{ elegido.nombre }}</h3>
+          <span class="presentacion">{{ elegido.mililitros }} ml</span>
+        </div>
+      </div>
+      <div class="ficha-cuerpo">
+        <p class="ayuda">Disponibles: {{ unidades(elegido.id) }} · {{ formatoMXN(elegido.precio_venta_centavos) }} c/u</p>
+        <div class="venta-cantidad">
+          <button type="button" class="secundario" (click)="cambiarCantidad(-1)" aria-label="Quitar una pieza">−</button>
+          <strong>{{ cantidadElegida }}</strong>
+          <button type="button" class="secundario" (click)="cambiarCantidad(1)" aria-label="Agregar una pieza">+</button>
+        </div>
+        <div class="inv-impacto">
+          <div>
+            <span>Precio</span>
+            <strong>{{ formatoMXN(elegido.precio_venta_centavos) }}</strong>
+          </div>
+          <div>
+            <span>Cantidad</span>
+            <strong>{{ cantidadElegida }}</strong>
+          </div>
+          <div>
+            <span>Subtotal</span>
+            <strong class="positivo">{{ formatoMXN(subtotalElegido()) }}</strong>
+          </div>
+        </div>
+        <p class="error" *ngIf="error">{{ error }}</p>
+        <button type="button" class="btn-principal" (click)="agregarSeleccion()">
+          {{ enCarrito(elegido.id) > 0 ? 'Actualizar selección' : 'Agregar a la venta' }}
+        </button>
+        <button type="button" class="btn-cancelar" *ngIf="enCarrito(elegido.id) > 0" (click)="quitarSeleccion()">
+          Quitar de la venta
+        </button>
+      </div>
+    </div>
+  </div>
+</ion-content>

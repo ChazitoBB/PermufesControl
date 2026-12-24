@@ -1,31 +1,51 @@
 <ion-header>
   <ion-toolbar>
-    <ion-buttons slot="start">
-      <ion-back-button defaultHref="/tabs/tab1" text="Inicio"></ion-back-button>
-    </ion-buttons>
     <ion-title>Ruleta</ion-title>
   </ion-toolbar>
 </ion-header>
 
 <ion-content>
   <div class="contenedor">
-    <div class="encabezado">
-      <p class="subtitulo">Promociones</p>
-      <h1>Ruleta de premios</h1>
+    <div class="encabezado ruleta-encabezado">
+      <div>
+        <p class="subtitulo">Promociones</p>
+        <h1>Ruleta de premios</h1>
+      </div>
+      <div class="ruleta-ayuda-ancla">
+        <button type="button" class="ruleta-ayuda-boton"
+          [class.activo]="ayudaAbierta"
+          [attr.aria-expanded]="ayudaAbierta"
+          aria-controls="ruleta-ayuda"
+          aria-label="Ver ayuda de la ruleta"
+          (click)="alternarAyuda()">
+          <ion-icon name="help-circle-outline" aria-hidden="true"></ion-icon>
+        </button>
+        <div id="ruleta-ayuda" class="ruleta-ayuda-globo" *ngIf="ayudaAbierta"
+          role="dialog" aria-label="Ayuda de la ruleta"
+          animate.enter="ruleta-globo-entra" animate.leave="ruleta-globo-sale"
+          (click)="$event.stopPropagation()">
+          <p>Los cortes se ven iguales. El sorteo usa las probabilidades de la lista. Los descuentos en porcentaje y en pesos se aplican al total de la compra.</p>
+          <p *ngIf="girosPruebaActivos">Giros ilimitados de prueba activos. No se pide cliente y no se guarda ningún código.</p>
+          <p *ngIf="giroDemostracion">Este giro es para {{ nombreClienteGiro }}. Al terminar se guarda un código válido.</p>
+        </div>
+      </div>
     </div>
-    <p class="nota-neutra">
-      Solo para pruebas con datos ficticios. No activa promociones aleatorias
-      automáticamente para clientes reales. Sectores angulares = probabilidades reales.
+    <button type="button" class="ruleta-ayuda-capa" *ngIf="ayudaAbierta"
+      aria-label="Cerrar ayuda" (click)="cerrarAyuda()"></button>
+    <p class="ayuda" *ngIf="giroDemostracion">
+      Giro para <strong>{{ nombreClienteGiro }}</strong>. Puede girar la ruleta.
     </p>
-    <label for="ruleta-cliente">Cliente de prueba</label>
-    <select id="ruleta-cliente" [(ngModel)]="clienteId" name="clienteId"
-      (ngModelChange)="error = ''">
-      <option [ngValue]="null">Selecciona</option>
-      <option *ngFor="let c of clientes" [ngValue]="c.id">{{ c.nombre }}</option>
-    </select>
-    <p class="ayuda" *ngIf="clienteId == null && !error">
-      Elige un cliente de prueba para girar.
-    </p>
+    <ng-container *ngIf="!girosPruebaActivos && !giroDemostracion">
+      <label for="ruleta-cliente">Cliente de prueba</label>
+      <select id="ruleta-cliente" [(ngModel)]="clienteId" name="clienteId"
+        (ngModelChange)="error = ''">
+        <option [ngValue]="null">Selecciona</option>
+        <option *ngFor="let c of clientes" [ngValue]="c.id">{{ c.nombre }}</option>
+      </select>
+      <p class="ayuda" *ngIf="clienteId == null && !error">
+        Elige un cliente de prueba para girar.
+      </p>
+    </ng-container>
     <p class="error" *ngIf="error">{{ error }}</p>
     <p class="mensaje" *ngIf="mensaje">
       <ion-icon name="sparkles-outline" aria-hidden="true"></ion-icon>
@@ -38,51 +58,70 @@
         class="disco"
         role="img"
         aria-label="Ruleta de premios"
-        [style.background]="conicGradient()"
+        [style.background]="fondoRuleta()"
         [style.transform]="'rotate(' + rotacionDeg + 'deg)'">
+        <span
+          *ngFor="let p of premios; let i = index"
+          class="premio-corte"
+          aria-hidden="true"
+          [style.transform]="'rotate(' + anguloEtiqueta(i) + 'deg)'">
+          <span>{{ etiquetaCorta(p) }}</span>
+        </span>
       </div>
-      <div class="eje" aria-hidden="true">PC</div>
+      <div class="eje" aria-hidden="true">
+        <img class="eje-corona" src="assets/ruleta-corona.png" alt="">
+      </div>
     </div>
 
-    <ul class="probs">
+    <button type="button" class="ruleta-probs-toggle"
+      [attr.aria-expanded]="probsAbiertas"
+      aria-controls="ruleta-probs"
+      (click)="alternarProbabilidades()">
+      <span>Probabilidades reales</span>
+      <ion-icon [name]="probsAbiertas ? 'chevron-up-outline' : 'chevron-down-outline'" aria-hidden="true"></ion-icon>
+    </button>
+    <ul id="ruleta-probs" class="probs" *ngIf="probsAbiertas"
+      animate.enter="pc-panel-entra" animate.leave="pc-panel-sale">
       <li *ngFor="let p of premios; let i = index">
-        <i class="swatch" [style.background]="coloresRuleta[i % coloresRuleta.length]"></i>
+        <i class="swatch" [style.background]="colorPremio(i)"></i>
         <span>{{ p.etiqueta }} → {{ p.probabilidadPct }}%</span>
       </li>
-      <li><em>Total 100% (sectores angulares proporcionales)</em></li>
+      <li><em>Total 100%. Ningún premio baja de 1%.</em></li>
     </ul>
 
     <button type="button" class="principal" [disabled]="girando" (click)="girar()">
       <ion-icon name="disc-outline" aria-hidden="true"></ion-icon>
-      {{ girando ? 'Girando…' : 'Girar (prueba)' }}
+      {{ girando ? 'Girando…' : (giroDemostracion ? 'Girar' : (girosPruebaActivos ? 'Girar de prueba' : 'Girar (prueba)')) }}
     </button>
 
-    <div class="pc-overlay" *ngIf="premioAbierto && ultimoCodigo as uc"
+    <div class="pc-overlay" *ngIf="premioAbierto && premioVisible as pv"
+      animate.enter="pc-overlay-entra" animate.leave="pc-overlay-sale"
       (click)="premioAbierto = false">
-      <section class="pc-modal" role="dialog" aria-modal="true" aria-labelledby="premio-titulo"
+      <section class="pc-modal premio" role="dialog" aria-modal="true" aria-labelledby="premio-titulo"
         (click)="$event.stopPropagation()">
         <p class="pc-kicker">Premio</p>
         <ion-icon name="gift-outline" aria-hidden="true"></ion-icon>
-        <h2 id="premio-titulo">{{ uc.etiqueta }}</h2>
-        <p class="ayuda">Código de un solo uso, sin vencimiento</p>
-        <p class="codigo-premio">{{ uc.codigo }}</p>
+        <h2 id="premio-titulo">{{ pv.etiqueta }}</h2>
+        <p class="ayuda" *ngIf="pv.codigo">Código de un solo uso, sin vencimiento</p>
+        <p class="ayuda" *ngIf="!pv.codigo">Giro de prueba. Este premio no se guardó.</p>
+        <p class="codigo-premio" *ngIf="pv.codigo">{{ pv.codigo }}</p>
         <a
           class="btn-wa"
-          *ngIf="telefonoCliente(uc.cliente_id)"
-          [href]="'https://wa.me/' + telefonoCliente(uc.cliente_id) + '?text=' + textoWhatsApp(uc)"
+          *ngIf="ultimoCodigo && pv.clienteId != null && telefonoCliente(pv.clienteId)"
+          [href]="'https://wa.me/' + telefonoCliente(pv.clienteId) + '?text=' + textoWhatsApp(ultimoCodigo!)"
           target="_blank"
           rel="noopener">
           <ion-icon name="logo-whatsapp" aria-hidden="true"></ion-icon>
           Compartir por WhatsApp
         </a>
-        <p class="ayuda" *ngIf="!telefonoCliente(uc.cliente_id)">
+        <p class="ayuda" *ngIf="ultimoCodigo && pv.clienteId != null && !telefonoCliente(pv.clienteId)">
           Este cliente no tiene teléfono para WhatsApp.
         </p>
         <button
           type="button"
           class="secundario"
-          *ngIf="uc.tipo_premio === 'sorpresa'"
-          (click)="marcarSorpresa(uc)">
+          *ngIf="ultimoCodigo && pv.tipo === 'sorpresa'"
+          (click)="marcarSorpresa(ultimoCodigo!)">
           Marcar sorpresa entregada
         </button>
         <button type="button" class="btn-cancelar" (click)="premioAbierto = false">
@@ -91,7 +130,13 @@
       </section>
     </div>
 
-    <section *ngIf="ultimoCodigo as uc" class="bloque">
+    <section *ngIf="premioPrueba as pp" class="bloque" animate.enter="pc-panel-entra">
+      <h2>Último giro de prueba</h2>
+      <p>{{ pp.etiqueta }}</p>
+      <p class="ayuda">No se generó ni se guardó ningún código.</p>
+    </section>
+
+    <section *ngIf="ultimoCodigo as uc" class="bloque" animate.enter="pc-panel-entra">
       <h2>Último código</h2>
       <p>{{ uc.etiqueta }}</p>
       <p class="codigo-premio">{{ uc.codigo }}</p>
@@ -113,19 +158,85 @@
       </button>
     </section>
 
-    <section class="bloque">
-      <div class="tarjeta-top bloque-titulo">
-        <ion-icon name="ribbon-outline" aria-hidden="true"></ion-icon>
-        <h2>Historial de códigos</h2>
+    <ng-container *ngIf="!girosPruebaActivos">
+      <button type="button" class="ruleta-probs-toggle"
+        [attr.aria-expanded]="historialAbierto"
+        aria-controls="ruleta-historial"
+        (click)="alternarHistorial()">
+        <span>Historial de códigos</span>
+        <ion-icon [name]="historialAbierto ? 'chevron-up-outline' : 'chevron-down-outline'" aria-hidden="true"></ion-icon>
+      </button>
+
+      <div id="ruleta-historial" class="ruleta-historial" *ngIf="historialAbierto"
+        animate.enter="pc-panel-entra" animate.leave="pc-panel-sale">
+        <p class="ayuda" *ngIf="listo && ganadores.length === 0">Aún no hay códigos en esta prueba.</p>
+
+        <button type="button" class="ruleta-ganador-card"
+          *ngFor="let ganador of ganadores; trackBy: trackGanador"
+          [attr.aria-label]="'Ver códigos de ' + ganador.cliente"
+          (click)="abrirGanador(ganador)">
+          <span class="ruleta-ganador-inicial" aria-hidden="true">{{ ganador.cliente.charAt(0).toUpperCase() }}</span>
+          <strong>{{ ganador.cliente }}</strong>
+        </button>
       </div>
-      <article *ngFor="let c of codigos" class="fila">
-        <div>
-          <strong>{{ c.codigo }}</strong>
-          <small>{{ c.cliente }} · {{ c.etiqueta }}</small>
+    </ng-container>
+
+    <div class="pc-overlay ficha" *ngIf="ganadorHistorial as ganador"
+      animate.enter="pc-overlay-entra" animate.leave="pc-overlay-sale"
+      (click)="cerrarGanador()">
+      <div class="pc-modal ficha ruleta-ficha-codigos" role="dialog" aria-modal="true"
+        [attr.aria-label]="'Códigos de ' + ganador.cliente"
+        (click)="$event.stopPropagation()">
+        <div class="ficha-cabeza">
+          <button type="button" class="ficha-cerrar" (click)="cerrarGanador()" aria-label="Cerrar">
+            <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
+          </button>
+          <div class="ruleta-ficha-cabeza">
+            <span class="ruleta-ganador-inicial" aria-hidden="true">{{ ganador.cliente.charAt(0).toUpperCase() }}</span>
+            <div>
+              <p class="subtitulo">Cliente</p>
+              <h3>{{ ganador.cliente }}</h3>
+            </div>
+          </div>
         </div>
-        <span class="pc-badge" [ngClass]="'estado-' + c.estado">{{ c.estado }}</span>
-      </article>
-      <p class="ayuda" *ngIf="listo && codigos.length === 0">Aún no hay códigos en esta prueba.</p>
-    </section>
+
+        <div class="ficha-cuerpo ruleta-codigos">
+          <div class="pc-chips" role="tablist" [attr.aria-label]="'Códigos de ' + ganador.cliente">
+            <button type="button" class="pc-chip" role="tab"
+              [class.activo]="filtroHistorial === 'disponible'"
+              [attr.aria-selected]="filtroHistorial === 'disponible'"
+              (click)="elegirFiltro('disponible')">
+              Disponibles {{ conteoEstado(ganador, 'disponible') }}
+            </button>
+            <button type="button" class="pc-chip" role="tab"
+              [class.activo]="filtroHistorial === 'utilizado'"
+              [attr.aria-selected]="filtroHistorial === 'utilizado'"
+              (click)="elegirFiltro('utilizado')">
+              Canjeados {{ conteoEstado(ganador, 'utilizado') }}
+            </button>
+            <button type="button" class="pc-chip" role="tab"
+              *ngIf="conteoEstado(ganador, 'anulado') > 0"
+              [class.activo]="filtroHistorial === 'anulado'"
+              [attr.aria-selected]="filtroHistorial === 'anulado'"
+              (click)="elegirFiltro('anulado')">
+              Anulados {{ conteoEstado(ganador, 'anulado') }}
+            </button>
+          </div>
+
+          <p class="ayuda" *ngIf="codigosFiltrados(ganador).length === 0">
+            {{ textoFiltroVacio() }}
+          </p>
+
+          <article *ngFor="let c of codigosFiltrados(ganador)" class="fila">
+            <div>
+              <strong>{{ c.codigo }}</strong>
+              <small>{{ c.etiqueta }}</small>
+              <small *ngIf="c.tipo_premio === 'sorpresa' && c.sorpresa_entregada === 1">Sorpresa entregada</small>
+            </div>
+            <span class="pc-badge" [ngClass]="'estado-' + c.estado">{{ etiquetaEstado(c.estado) }}</span>
+          </article>
+        </div>
+      </div>
+    </div>
   </div>
 </ion-content>

@@ -1,0 +1,59 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="rutaClientes" text="Clientes"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Registrar abono</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <div class="contenedor inv-pagina">
+    <div class="encabezado inv-encabezado">
+      <p class="subtitulo">Clientes</p>
+      <h1>Abono</h1>
+      <p *ngIf="cliente">{{ cliente.nombre }}</p>
+    </div>
+
+    <p class="error" *ngIf="errorCarga">{{ errorCarga }}</p>
+    <p class="error" *ngIf="error">{{ error }}</p>
+    <div class="pc-loading" *ngIf="cargando">
+      <span class="pc-spinner" aria-hidden="true"></span>
+      <p>Cargando cuenta...</p>
+    </div>
+
+    <section class="venta-resumen abono-panel" *ngIf="!cargando && !errorCarga && cliente"
+      animate.enter="pc-panel-entra">
+      <div class="venta-cifras abono-saldo">
+        <div class="venta-cifra" [class.venta-cifra-debe]="saldoCentavos > 0" [class.venta-cifra-pago]="saldoCentavos <= 0">
+          <small>Saldo actual</small>
+          <strong>{{ saldoCentavos > 0 ? formatoMXN(saldoCentavos) : 'Cuenta liquidada' }}</strong>
+        </div>
+      </div>
+
+      <p class="venta-vacia" *ngIf="saldoCentavos <= 0">Este cliente no tiene nada pendiente.</p>
+
+      <ng-container *ngIf="saldoCentavos > 0">
+        <label for="abono-importe">¿Cuánto deseas abonar? ($)</label>
+        <input id="abono-importe" name="importeAbono" type="text" inputmode="decimal"
+          [(ngModel)]="importe" placeholder="0.00" autocomplete="off" />
+
+        <div class="venta-cifras" *ngIf="importeCentavos > 0" animate.enter="venta-bloque-entra">
+          <div class="venta-cifra venta-cifra-pago">
+            <small>Abono</small>
+            <strong>{{ formatoMXN(importeCentavos) }}</strong>
+          </div>
+          <div class="venta-cifra venta-cifra-debe" [class.liquidada]="saldoDespues <= 0">
+            <small>Quedaría</small>
+            <strong>{{ formatoMXN(saldoDespues < 0 ? 0 : saldoDespues) }}</strong>
+          </div>
+        </div>
+
+        <button type="button" class="btn-principal" [disabled]="guardando" (click)="hacerAbono()">
+          <ion-icon name="wallet-outline" aria-hidden="true"></ion-icon>
+          {{ guardando ? 'Guardando...' : 'Hacer abono' }}
+        </button>
+      </ng-container>
+    </section>
+  </div>
+</ion-content>

@@ -9,30 +9,37 @@
 
 <ion-content [fullscreen]="true">
   <div class="contenedor">
-    <div class="encabezado">
-      <p class="subtitulo">Configuración</p>
-      <h1>Respaldos SQLite</h1>
-      <p>Exporta una copia cifrada de tu negocio. En Android se abre el menú Compartir para guardarla fuera de la app.</p>
-      <p class="ayuda" *ngIf="esApkRestoreTest">
-        Variante de prueba de restauración ({{ applicationIdActual }}).
-        Usa solo datos ficticios.
-      </p>
+    <div class="encabezado ruleta-encabezado">
+      <div>
+        <p class="subtitulo">Configuración</p>
+        <h1>Respaldos SQLite</h1>
+        <p class="ayuda" *ngIf="esApkRestoreTest">
+          Variante de prueba de restauración ({{ applicationIdActual }}).
+          Usa solo datos ficticios.
+        </p>
+      </div>
+      <div class="ruleta-ayuda-ancla">
+        <button type="button" class="ruleta-ayuda-boton"
+          [class.activo]="ayudaAbierta"
+          [attr.aria-expanded]="ayudaAbierta"
+          aria-controls="respaldo-ayuda"
+          aria-label="Ver ayuda de respaldos"
+          (click)="alternarAyuda()">
+          <ion-icon name="help-circle-outline" aria-hidden="true"></ion-icon>
+        </button>
+        <div id="respaldo-ayuda" class="ruleta-ayuda-globo" *ngIf="ayudaAbierta"
+          role="dialog" aria-label="Ayuda de respaldos"
+          animate.enter="ruleta-globo-entra" animate.leave="ruleta-globo-sale"
+          (click)="$event.stopPropagation()">
+          <p>Guarda el archivo en un lugar seguro (USB, nube personal o carpeta externa). La contraseña no se almacena en la aplicación: si la olvidas, no podrás abrir el respaldo.</p>
+          <p>Último respaldo exitoso en este dispositivo: {{ formatoFecha(ultimoRespaldoIso) }}</p>
+          <p *ngIf="rutaPreRestore">Última copia PRE-RESTORE local: {{ rutaPreRestore }}</p>
+          <p>Crea el respaldo y luego compártelo por WhatsApp. Al restaurar se actualiza la base de este dispositivo. Opera un solo dispositivo a la vez.</p>
+        </div>
+      </div>
     </div>
-
-    <div class="aviso">
-      <p>
-        Guarda el archivo en un lugar seguro (USB, nube personal o carpeta externa).
-        La contraseña no se almacena en la aplicación: si la olvidas, no podrás abrir el respaldo.
-      </p>
-      <p>
-        Último respaldo exitoso en este dispositivo:
-        <strong>{{ formatoFecha(ultimoRespaldoIso) }}</strong>
-      </p>
-      <p *ngIf="rutaPreRestore">
-        Última copia PRE-RESTORE local:
-        <strong>{{ rutaPreRestore }}</strong>
-      </p>
-    </div>
+    <button type="button" class="ruleta-ayuda-capa" *ngIf="ayudaAbierta"
+      aria-label="Cerrar ayuda" (click)="cerrarAyuda()"></button>
 
     <p class="error" *ngIf="error">{{ error }}</p>
     <p class="mensaje" *ngIf="mensaje">{{ mensaje }}</p>
@@ -42,7 +49,7 @@
     </div>
 
     <section class="bloque">
-      <p class="paso">Paso 1 · Exportar</p>
+      <p class="paso">Paso 1 · Crear</p>
       <div class="tarjeta-top bloque-titulo">
         <ion-icon name="cloud-upload-outline" aria-hidden="true"></ion-icon>
         <h2>Crear respaldo</h2>
@@ -72,17 +79,24 @@
         (click)="crearRespaldo()">
         {{ ocupado ? 'Creando…' : 'Crear respaldo cifrado' }}
       </button>
+      <button
+        type="button"
+        class="btn-wa"
+        [disabled]="ocupado || !respaldoListo"
+        (click)="compartirPorWhatsApp()">
+        <ion-icon name="logo-whatsapp" aria-hidden="true"></ion-icon>
+        Compartir por WhatsApp
+      </button>
     </section>
 
     <section class="bloque">
-      <p class="paso">Paso 2 · Validar y restaurar</p>
+      <p class="paso">Paso 2 · Restaurar</p>
       <div class="tarjeta-top bloque-titulo">
         <ion-icon name="download-outline" aria-hidden="true"></ion-icon>
         <h2>Restaurar respaldo</h2>
       </div>
       <p class="ayuda" *ngIf="restauracionAplicadaHabilitada">
-        Flujo seguro: valida el archivo (SAF/Drive) → verifica en base temporal →
-        genera copia PRE-RESTORE del estado actual → aplica en una sola transacción.
+        Elige el archivo, valida y restaura. La base de este dispositivo se actualiza con ese respaldo.
       </p>
       <p class="ayuda" *ngIf="!restauracionAplicadaHabilitada">
         La restauración aplicada está deshabilitada en esta aplicación.
@@ -120,7 +134,7 @@
           Validar y previsualizar
         </button>
 
-      <div class="preview" *ngIf="preview as p">
+      <div class="preview" *ngIf="preview as p" animate.enter="pc-panel-entra" animate.leave="pc-panel-sale">
         <h3>Vista previa</h3>
         <p>Creado: {{ formatoFecha(p.createdAt) }}</p>
         <ul>
@@ -141,40 +155,26 @@
         </ul>
         <p class="advertencia" *ngFor="let a of p.advertencias">{{ a }}</p>
         <p class="advertencia">
-          Restaurar reemplazará todos los registros actuales de esta aplicación.
+          Restaurar actualizará la base de este dispositivo con los datos del respaldo.
         </p>
 
-        <ng-container *ngIf="restauracionAplicadaHabilitada">
-          <label for="pass-pre">
-            Contraseña para copia PRE-RESTORE (estado actual, mín. 8)
-          </label>
+        <label class="check" *ngIf="restauracionAplicadaHabilitada">
           <input
-            id="pass-pre"
-            type="password"
-            name="passwordCopiaPrevia"
-            autocomplete="new-password"
-            [(ngModel)]="passwordCopiaPrevia"
+            type="checkbox"
+            name="confirmarReemplazo"
+            [(ngModel)]="confirmarReemplazo"
             [disabled]="ocupado" />
-
-          <label class="check">
-            <input
-              type="checkbox"
-              name="confirmarReemplazo"
-              [(ngModel)]="confirmarReemplazo"
-              [disabled]="ocupado" />
-            Entiendo que se reemplazarán los datos actuales tras guardar la copia PRE-RESTORE.
-          </label>
-        </ng-container>
+          Entiendo que se actualizará la base de este dispositivo. Uso un solo dispositivo a la vez.
+        </label>
       </div>
 
-      <p class="paso">Paso 3 · Aplicar</p>
       <button
         type="button"
         class="peligro"
         [class.peligro-activo]="restauracionAplicadaHabilitada"
         [disabled]="ocupado || !restauracionAplicadaHabilitada || !payloadValidado"
         (click)="intentarRestaurar()">
-        {{ restauracionAplicadaHabilitada ? 'Restaurar respaldo' : 'Restaurar (deshabilitado)' }}
+        {{ restauracionAplicadaHabilitada ? 'Restaurar y actualizar' : 'Restaurar (deshabilitado)' }}
       </button>
       <button
         type="button"
@@ -186,6 +186,8 @@
         Compartir última copia PRE-RESTORE
       </button>
     </section>
+
+    <p class="version-app">Versión {{ versionApp }}</p>
 
     <p class="enlace-inicio">
       <a routerLink="/tabs/tab1">Volver al inicio</a>

@@ -1,0 +1,59 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="rutaRegreso"
+        [text]="textoRegreso"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Precios base</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div class="contenedor">
+    <div class="encabezado">
+      <p class="subtitulo">Tarifa general</p>
+      <h1>Precios base</h1>
+      <p class="ayuda">
+        El costo se usa en compras nuevas de perfumes normales.
+        El precio de venta se usa en ventas futuras de quienes siguen la tarifa.
+        No cambia compras, ventas, saldos ni costos FIFO ya registrados.
+        El concentrado se usa al registrar perfumes normales.
+      </p>
+    </div>
+
+    <p class="error" *ngIf="error">{{ error }}</p>
+    <p class="mensaje" *ngIf="mensaje">
+      <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+      {{ mensaje }}
+    </p>
+
+    <section class="bloque" *ngIf="listo" animate.enter="pc-panel-entra">
+      <label for="costo-base">Costo de compra predeterminado ($)</label>
+      <input id="costo-base" name="costo" type="text" inputmode="decimal"
+        [(ngModel)]="costo" />
+
+      <label for="precio-base">Precio de venta predeterminado ($)</label>
+      <input id="precio-base" name="precio" type="text" inputmode="decimal"
+        [(ngModel)]="precio" />
+
+      <label for="concentrado-base">Concentrado</label>
+      <input id="concentrado-base" name="concentrado" type="text" maxlength="8"
+        [(ngModel)]="concentrado" />
+
+      <div class="ganancia" *ngIf="gananciaCentavos != null">
+        <span>Ganancia bruta estimada por perfume</span>
+        <strong>{{ formatoMXN(gananciaCentavos) }}</strong>
+      </div>
+      <p class="ayuda" *ngIf="gananciaCentavos == null">
+        Escribe costo y precio válidos para ver la ganancia estimada.
+      </p>
+      <p class="nota">
+        Los perfumes especiales y los que tienen precio individual conservan su precio.
+      </p>
+
+      <button type="button" class="principal" [disabled]="ocupado" (click)="guardar()">
+        {{ ocupado ? 'Guardando...' : 'Guardar precios base' }}
+      </button>
+    </section>
+  </div>
+</ion-content>

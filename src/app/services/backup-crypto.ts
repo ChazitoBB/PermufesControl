@@ -6,8 +6,13 @@
 
 export const BACKUP_MAGIC = 'PERFUMESCONTROL_BACKUP';
 export const BACKUP_PAYLOAD_MAGIC = 'PERFUMESCONTROL_BACKUP_PAYLOAD';
-/** v2: incluye encargos y tablas de promociones; v1 sigue siendo restaurable. */
-export const BACKUP_FORMAT_VERSION = 2;
+/**
+ * v3: agrega ajustes_precio (costo y precio base).
+ * v2: encargos, códigos, canjes y ruleta.
+ * v1 y v2 siguen siendo restaurables. Si el respaldo no trae la fila de
+ * precios, la app siembra $137 / $280 sin recalcular ventas ni costos FIFO.
+ */
+export const BACKUP_FORMAT_VERSION = 3;
 export const BACKUP_APP_ID = 'PerfumesControl';
 
 const PBKDF2_ITERATIONS = 310_000;
