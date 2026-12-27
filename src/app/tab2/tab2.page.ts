@@ -16,6 +16,13 @@ import {
   Cliente,
   SaldoCliente
 } from '../services/database.service';
+import { rutaAvatarGatito, tonoCliente } from '../services/cliente-avatar.util';
+import {
+  alternarSexo,
+  etiquetaSexo,
+  normalizarSexo,
+  type SexoPersona
+} from '../services/cliente-sexo.util';
 
 @Component({
   selector: 'app-tab2',
@@ -39,12 +46,22 @@ export class Tab2Page {
 
   nombre = '';
   telefono = '';
+  sexo: SexoPersona = 'hombre';
+  pulsoSexo = false;
   busqueda = '';
 
   mostrarFormulario = false;
   guardando = false;
   cargando = true;
   clienteDetalle: Cliente | null = null;
+  editandoCliente = false;
+  nombreEditar = '';
+  telefonoEditar = '';
+  sexoEditar: SexoPersona = 'hombre';
+  pulsoSexoEditar = false;
+  guardandoEdicion = false;
+  errorEdicion = '';
+  etiquetaSexo = etiquetaSexo;
 
   error = '';
   errorCarga = '';
@@ -57,6 +74,8 @@ export class Tab2Page {
 
   async ionViewWillEnter(): Promise<void> {
     this.clienteDetalle = null;
+    this.cancelarEdicionCliente();
+    this.cancelarFormulario();
     await this.cargarClientesYSaldos();
   }
 
@@ -114,8 +133,15 @@ export class Tab2Page {
   }
 
   tonoDe(clienteId: number): number {
-    const tonos = [38, 198, 328, 152, 268, 18, 88, 220, 300, 48, 176, 12];
-    return tonos[Math.abs(clienteId) % tonos.length]!;
+    return tonoCliente(clienteId);
+  }
+
+  rutaAvatar(avatar: string): string {
+    return rutaAvatarGatito(avatar);
+  }
+
+  sexoDe(cliente: Cliente): SexoPersona {
+    return normalizarSexo(cliente.sexo);
   }
 
   formatoMXN(centavos: number): string {
@@ -134,22 +160,120 @@ export class Tab2Page {
   }
 
   abrirFormulario(): void {
-    this.clienteDetalle = null;
+    this.cerrarCliente();
+    this.nombre = '';
+    this.telefono = '';
+    this.sexo = 'hombre';
+    this.pulsoSexo = false;
     this.mostrarFormulario = true;
     this.error = '';
   }
 
+  alternarSexoRegistro(): void {
+    this.sexo = alternarSexo(this.sexo);
+    this.marcarPulsoSexo('registro');
+  }
+
+  alternarSexoEdicion(): void {
+    this.sexoEditar = alternarSexo(this.sexoEditar);
+    this.marcarPulsoSexo('edicion');
+  }
+
+  private marcarPulsoSexo(destino: 'registro' | 'edicion'): void {
+    if (destino === 'registro') {
+      this.pulsoSexo = false;
+      setTimeout(() => {
+        this.pulsoSexo = true;
+        this.cdr.detectChanges();
+      });
+      return;
+    }
+    this.pulsoSexoEditar = false;
+    setTimeout(() => {
+      this.pulsoSexoEditar = true;
+      this.cdr.detectChanges();
+    });
+  }
+
   abrirCliente(cliente: Cliente): void {
+    this.cancelarEdicionCliente();
     this.clienteDetalle = cliente;
   }
 
   cerrarCliente(): void {
     this.clienteDetalle = null;
+    this.cancelarEdicionCliente();
+  }
+
+  abrirEdicionCliente(cliente: Cliente): void {
+    if (this.guardandoEdicion) return;
+    this.clienteDetalle = cliente;
+    this.editandoCliente = true;
+    this.nombreEditar = cliente.nombre;
+    this.telefonoEditar = cliente.telefono || '';
+    this.sexoEditar = this.sexoDe(cliente);
+    this.pulsoSexoEditar = false;
+    this.errorEdicion = '';
+  }
+
+  cancelarEdicionCliente(): void {
+    if (this.guardandoEdicion) return;
+    this.editandoCliente = false;
+    this.nombreEditar = '';
+    this.telefonoEditar = '';
+    this.sexoEditar = 'hombre';
+    this.pulsoSexoEditar = false;
+    this.errorEdicion = '';
   }
 
   @HostListener('document:keydown.escape')
   cerrarConEscape(): void {
+    if (this.mostrarFormulario) {
+      this.cancelarFormulario();
+      return;
+    }
+    if (this.editandoCliente) {
+      this.cancelarEdicionCliente();
+      return;
+    }
     if (this.clienteDetalle) this.cerrarCliente();
+  }
+
+  async guardarEdicionCliente(): Promise<void> {
+    if (this.guardandoEdicion || this.cargando || this.errorCarga || !this.clienteDetalle) {
+      return;
+    }
+
+    const nombre = this.nombreEditar.trim();
+    const telefono = this.telefonoEditar.trim();
+    if (!nombre) {
+      this.errorEdicion = 'Ingresa el nombre del cliente.';
+      return;
+    }
+
+    const clienteId = this.clienteDetalle.id;
+    this.guardandoEdicion = true;
+    this.errorEdicion = '';
+
+    try {
+      await this.database.actualizarCliente(clienteId, nombre, telefono, this.sexoEditar);
+      await this.cargarClientesYSaldos();
+      const actualizado = this.clientes.find(cliente => cliente.id === clienteId) ?? null;
+      this.guardandoEdicion = false;
+      if (actualizado) {
+        this.abrirCliente(actualizado);
+      } else {
+        this.cerrarCliente();
+      }
+    } catch (error) {
+      console.error('Error al actualizar cliente:', error);
+      this.errorEdicion = error instanceof Error
+        ? error.message
+        : 'No se pudo actualizar el cliente.';
+    } finally {
+      this.guardandoEdicion = false;
+      this.cdr.detectChanges();
+    }
   }
 
   async registrarVenta(cliente: Cliente): Promise<void> {
@@ -173,9 +297,12 @@ export class Tab2Page {
   }
 
   cancelarFormulario(): void {
+    if (this.guardando) return;
     this.mostrarFormulario = false;
     this.nombre = '';
     this.telefono = '';
+    this.sexo = 'hombre';
+    this.pulsoSexo = false;
     this.error = '';
   }
 
@@ -196,10 +323,12 @@ export class Tab2Page {
       const telefono = this.telefono.trim();
       await this.database.agregarCliente(
         nombre,
-        telefono
+        telefono,
+        this.sexo
       );
 
       await this.cargarClientesYSaldos();
+      this.guardando = false;
       this.cancelarFormulario();
       const creado = this.clientes.find(cliente =>
         cliente.nombre === nombre && (cliente.telefono || '') === telefono

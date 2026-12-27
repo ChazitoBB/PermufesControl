@@ -8,6 +8,7 @@ import {
   ExistenciaProducto
 } from '../services/database.service';
 import { formatoMXN, registrarIconosInventario } from '../inventario/inventario.util';
+import { esPerfumeSoloCatalogo } from '../services/concentracion-encargo.util';
 
 @Component({
   selector: 'app-tab3',
@@ -22,6 +23,7 @@ import { formatoMXN, registrarIconosInventario } from '../inventario/inventario.
 export class Tab3Page implements OnInit {
   productos: Producto[] = [];
   existencias: ExistenciaProducto[] = [];
+  concentradoBase = '42%';
 
   cargando = true;
   errorCarga = '';
@@ -64,23 +66,39 @@ export class Tab3Page implements OnInit {
   private async recargarCatalogoYCompras(): Promise<void> {
     const productos = await this.database.listarProductos();
     const existencias = await this.database.listarExistencias();
-    this.productos = Array.isArray(productos) ? productos : [];
+    const ajustes = await this.database.obtenerAjustesPrecio();
+    this.concentradoBase = ajustes.concentrado_base || '42%';
+    this.productos = (Array.isArray(productos) ? productos : []).filter(
+      p => !esPerfumeSoloCatalogo(p.concentracion, this.concentradoBase)
+    );
     this.existencias = Array.isArray(existencias) ? existencias : [];
   }
 
+  private get idsStock(): Set<number> {
+    return new Set(this.productos.map(p => p.id));
+  }
+
   get totalUnidades(): number {
-    return this.existencias.reduce((suma, x) => suma + x.unidades, 0);
+    return this.existencias
+      .filter(x => this.idsStock.has(x.producto_id))
+      .reduce((suma, x) => suma + x.unidades, 0);
   }
 
   get inversionTotal(): number {
-    return this.existencias.reduce((suma, x) => suma + x.inversion_centavos, 0);
+    return this.existencias
+      .filter(x => this.idsStock.has(x.producto_id))
+      .reduce((suma, x) => suma + x.inversion_centavos, 0);
   }
 
   get ingresoPotencial(): number {
-    return this.existencias.reduce((suma, x) => suma + x.ingreso_potencial_centavos, 0);
+    return this.existencias
+      .filter(x => this.idsStock.has(x.producto_id))
+      .reduce((suma, x) => suma + x.ingreso_potencial_centavos, 0);
   }
 
   get gananciaPotencial(): number {
-    return this.existencias.reduce((suma, x) => suma + x.ganancia_potencial_centavos, 0);
+    return this.existencias
+      .filter(x => this.idsStock.has(x.producto_id))
+      .reduce((suma, x) => suma + x.ganancia_potencial_centavos, 0);
   }
 }

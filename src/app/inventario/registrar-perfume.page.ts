@@ -46,6 +46,7 @@ export class RegistrarPerfumePage {
   };
 
   nombre = '';
+  descripcion = '';
   genero: 'hombre' | 'mujer' = 'hombre';
   pulsoGeneroAlta = false;
   mililitros = 60;
@@ -59,6 +60,7 @@ export class RegistrarPerfumePage {
 
   mostrarEspecial = false;
   nombreEspecial = '';
+  descripcionEspecial = '';
   generoEspecial: 'hombre' | 'mujer' = 'hombre';
   pulsoGenero = false;
   pulsoTipo = false;
@@ -168,6 +170,7 @@ export class RegistrarPerfumePage {
   private reiniciarFormulario(): void {
     this.error = '';
     this.nombre = '';
+    this.descripcion = '';
     this.genero = 'hombre';
     this.mililitros = 60;
     this.costo = (this.ajustes.costo_base_centavos / 100).toFixed(2);
@@ -190,6 +193,7 @@ export class RegistrarPerfumePage {
     this.errorEspecial = '';
     this.mensaje = '';
     this.nombreEspecial = '';
+    this.descripcionEspecial = '';
     this.generoEspecial = 'hombre';
     this.tipoEspecial = 'clasico';
     this.mililitrosEspecial = 60;
@@ -293,7 +297,8 @@ export class RegistrarPerfumePage {
           fecha: this.fecha,
           tipoProducto: 'normal',
           condicionEspecial: '',
-          sigueTarifa: precioCentavos === this.ajustes.precio_base_centavos
+          sigueTarifa: precioCentavos === this.ajustes.precio_base_centavos,
+          descripcion: this.descripcion
         });
       } else {
         await this.database.agregarProducto(
@@ -305,7 +310,8 @@ export class RegistrarPerfumePage {
           this.concentradoBase,
           {
             tipoProducto: 'normal',
-            sigueTarifa: precioCentavos === this.ajustes.precio_base_centavos
+            sigueTarifa: precioCentavos === this.ajustes.precio_base_centavos,
+            descripcion: this.descripcion
           }
         );
       }
@@ -378,7 +384,8 @@ export class RegistrarPerfumePage {
         fecha: this.fechaEspecial,
         tipoProducto: 'especial',
         condicionEspecial: this.tipoEspecial,
-        sigueTarifa: false
+        sigueTarifa: false,
+        descripcion: this.descripcionEspecial
       });
       await this.recargarCatalogo();
       this.cancelarEspecial();

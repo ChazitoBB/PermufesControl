@@ -11,6 +11,11 @@ export const routes: Routes = [
       import('./configuracion/configuracion.page').then((m) => m.ConfiguracionPage),
   },
   {
+    path: 'ajustes',
+    loadComponent: () =>
+      import('./ajustes/ajustes.page').then((m) => m.AjustesPage),
+  },
+  {
     path: 'diezmo-historial',
     loadComponent: () =>
       import('./diezmo-historial/diezmo-historial.page').then(

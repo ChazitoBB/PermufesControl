@@ -1,0 +1,43 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="rutaRegreso" text="Inicio"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Configuración</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div class="contenedor">
+    <div class="encabezado">
+      <p class="subtitulo">Negocio</p>
+      <h1>Configuración</h1>
+      <p class="ayuda">
+        Define cuántos perfumes necesita una venta para dar un giro de ruleta.
+        La primera compra de cada cliente siempre regala 1 giro.
+      </p>
+    </div>
+
+    <p class="error" *ngIf="error">{{ error }}</p>
+    <p class="mensaje" *ngIf="mensaje">{{ mensaje }}</p>
+
+    <section class="bloque" *ngIf="listo" animate.enter="pc-panel-entra">
+      <h2>Ruleta</h2>
+      <label for="perfumes-para-giro">Perfumes necesarios para un giro</label>
+      <input id="perfumes-para-giro" name="perfumesParaGiro" type="text" inputmode="numeric"
+        [(ngModel)]="perfumesParaGiro" />
+      <p class="ayuda">
+        Se cuentan las piezas de esa venta, entre {{ minimo }} y {{ maximo }}.
+        Si el cliente ya compró antes y no llega a esta cantidad, no gira.
+      </p>
+      <p class="nota">
+        En la primera compra se otorga 1 giro, sin importar cuántos perfumes lleve
+        ni el número que configures aquí. Después de esa venta ya aplica esta regla.
+      </p>
+
+      <button type="button" class="principal" [disabled]="ocupado" (click)="guardar()">
+        {{ ocupado ? 'Guardando...' : 'Guardar configuración' }}
+      </button>
+    </section>
+  </div>
+</ion-content>

@@ -7,8 +7,17 @@ import {
   NavController
 } from '@ionic/angular';
 import { Cliente, DatabaseService } from '../services/database.service';
-import { canonizarPorcentajeConcentracion } from '../services/concentracion-encargo.util';
+import {
+  canonizarPorcentajeConcentracion,
+  concentracionEfectiva
+} from '../services/concentracion-encargo.util';
 import { formatoFechaHistorial, hoyLocal } from '../inventario/inventario.util';
+import {
+  alternarSexo,
+  etiquetaSexo,
+  normalizarSexo,
+  type SexoPersona
+} from '../services/cliente-sexo.util';
 
 @Component({
   selector: 'app-encargo-cliente',
@@ -25,9 +34,13 @@ export class EncargoClientePage {
   nombrePerfume = '';
   mililitros = 60;
   cantidad = 1;
-  concentracion = '';
+  concentracion = '42%';
+  concentradoBase = '42%';
   fecha = hoyLocal();
   notas = '';
+  sexo: SexoPersona = 'hombre';
+  pulsoSexo = false;
+  etiquetaSexo = etiquetaSexo;
 
   cargando = true;
   guardando = false;
@@ -50,14 +63,22 @@ export class EncargoClientePage {
     this.nombrePerfume = '';
     this.mililitros = 60;
     this.cantidad = 1;
-    this.concentracion = '';
+    this.concentracion = this.concentradoBase;
     this.fecha = hoyLocal();
     this.notas = '';
+    this.sexo = 'hombre';
+    this.pulsoSexo = false;
     try {
       const clienteId = Number(this.route.snapshot.paramMap.get('clienteId'));
-      const clientes = await this.database.listarClientes();
+      const [clientes, ajustes] = await Promise.all([
+        this.database.listarClientes(),
+        this.database.obtenerAjustesPrecio()
+      ]);
+      this.concentradoBase = concentracionEfectiva('', ajustes.concentrado_base);
+      this.concentracion = this.concentradoBase;
       this.cliente = clientes.find(c => c.id === clienteId) ?? null;
       if (!this.cliente) this.errorCarga = 'No se encontró el cliente.';
+      else this.sexo = normalizarSexo(this.cliente.sexo);
     } catch (error) {
       console.error('Error al abrir el encargo:', error);
       this.errorCarga = 'No se pudo abrir el encargo del cliente.';
@@ -65,6 +86,15 @@ export class EncargoClientePage {
       this.cargando = false;
       this.cdr.markForCheck();
     }
+  }
+
+  alternarSexoEncargo(): void {
+    this.sexo = alternarSexo(this.sexo);
+    this.pulsoSexo = false;
+    setTimeout(() => {
+      this.pulsoSexo = true;
+      this.cdr.markForCheck();
+    });
   }
 
   async guardar(): Promise<void> {
@@ -80,7 +110,9 @@ export class EncargoClientePage {
       this.error = 'Las piezas deben ser un número entero mayor que cero.';
       return;
     }
-    const concentracion = canonizarPorcentajeConcentracion(this.concentracion);
+    const concentracion = this.concentracion.trim()
+      ? canonizarPorcentajeConcentracion(this.concentracion)
+      : canonizarPorcentajeConcentracion(this.concentradoBase);
     if (!concentracion) {
       this.error = 'La concentración debe ser un porcentaje entre 0 y 100.';
       return;
@@ -99,7 +131,8 @@ export class EncargoClientePage {
         concentracion,
         cantidad: piezas,
         fechaSolicitud: this.fecha,
-        notas: this.notas
+        notas: this.notas,
+        sexo: this.sexo
       });
       await this.navCtrl.navigateBack(this.rutaClientes);
     } catch (error) {

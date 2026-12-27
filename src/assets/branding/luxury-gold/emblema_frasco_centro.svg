@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Emblema decorativo de frasco de perfume dorado">
+<defs>
+  <radialGradient id="bg" cx="46%" cy="37%" r="77%"><stop stop-color="#40301b"/><stop offset=".45" stop-color="#151521"/><stop offset="1" stop-color="#080b13"/></radialGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8a591d"/><stop offset=".23" stop-color="#ffe8ab"/><stop offset=".48" stop-color="#d6ac62"/><stop offset=".7" stop-color="#8d5b21"/><stop offset=".87" stop-color="#ffdc80"/><stop offset="1" stop-color="#c28b32"/></linearGradient>
+  <linearGradient id="amber" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#3f2611" stop-opacity=".55"/><stop offset=".47" stop-color="#9d5b16" stop-opacity=".74"/><stop offset="1" stop-color="#d9932a" stop-opacity=".88"/></linearGradient>
+  <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="6"/></filter>
+</defs>
+<!-- Circular premium center; the actual functional roulette remains separate -->
+<circle cx="256" cy="256" r="244" fill="url(#bg)" stroke="#6e4a24" stroke-width="8"/>
+<circle cx="256" cy="256" r="234" fill="none" stroke="url(#gold)" stroke-width="19"/>
+<circle cx="256" cy="256" r="217" fill="none" stroke="#e7c787" stroke-opacity=".35" stroke-width="2"/>
+<circle cx="256" cy="256" r="198" fill="none" stroke="#765326" stroke-opacity=".58" stroke-width="2"/>
+<!-- Soft golden halo behind bottle -->
+<ellipse cx="256" cy="278" rx="97" ry="130" fill="#a6742f" opacity=".24" filter="url(#glow)"/>
+<!-- Perfume cap and neck -->
+<rect x="211" y="116" width="90" height="46" rx="8" fill="#1c1820" stroke="url(#gold)" stroke-width="12"/>
+<rect x="223" y="163" width="66" height="28" rx="7" fill="#211a1b" stroke="#e7bd68" stroke-width="9"/>
+<rect x="232" y="188" width="48" height="20" rx="7" fill="#d6ac62"/>
+<!-- Bottle body -->
+<rect x="160" y="205" width="192" height="185" rx="40" fill="url(#amber)" stroke="url(#gold)" stroke-width="12"/>
+<rect x="174" y="218" width="164" height="155" rx="31" fill="none" stroke="#f7dfad" stroke-opacity=".72" stroke-width="5"/>
+<path d="M192 235 C178 253 182 307 190 337" fill="none" stroke="#fff5d0" opacity=".72" stroke-width="8" stroke-linecap="round"/>
+<path d="M321 255 L321 330" fill="none" stroke="#ffdf96" opacity=".65" stroke-width="5" stroke-linecap="round"/>
+<path d="M210 353 Q256 377 308 353" fill="none" stroke="#f4c45e" stroke-opacity=".75" stroke-width="6" stroke-linecap="round"/>
+<!-- Subtle sparkle -->
+<path d="M357 143 L362 163 L382 168 L362 173 L357 193 L352 173 L332 168 L352 163 Z" fill="#ffde91"/>
+<circle cx="331" cy="129" r="4" fill="#f7dfad"/>
+</svg>

@@ -180,6 +180,23 @@ export class BackupService {
       }
     }
 
+    const ajustesRuleta = payload.tables.ajustes_ruleta;
+    if (ajustesRuleta.length > 1) {
+      throw new Error('El respaldo de la ruleta tiene más de una configuración.');
+    }
+    if (ajustesRuleta.length === 1) {
+      const fila = ajustesRuleta[0]!;
+      const perfumes = Number(fila['perfumes_para_giro']);
+      if (
+        Number(fila['id']) !== 1 ||
+        !Number.isSafeInteger(perfumes) ||
+        perfumes < 1 ||
+        perfumes > 99
+      ) {
+        throw new Error('La configuración de la ruleta del respaldo no es válida.');
+      }
+    }
+
     const idsClientes = new Set(payload.tables.clientes.map(f => Number(f['id'])));
     const idsProductos = new Set(payload.tables.productos.map(f => Number(f['id'])));
     const idsCompras = new Set(payload.tables.compras.map(f => Number(f['id'])));
@@ -279,6 +296,15 @@ export class BackupService {
       }
       if (codigoId != null && !idsCodigos.has(codigoId)) {
         throw new Error('Respaldo inconsistente: giro de ruleta sin código.');
+      }
+    }
+    for (const oportunidad of payload.tables.ruleta_oportunidades) {
+      if (!idsClientes.has(Number(oportunidad['cliente_id']))) {
+        throw new Error('Respaldo inconsistente: oportunidad de ruleta sin cliente.');
+      }
+      const operacionId = idOpcional(oportunidad['operacion_venta_id']);
+      if (operacionId != null && !idsOperaciones.has(operacionId)) {
+        throw new Error('Respaldo inconsistente: oportunidad de ruleta sin operación.');
       }
     }
 
@@ -715,6 +741,11 @@ export class BackupService {
     if (payload.formatVersion < 3) {
       advertencias.push(
         'Respaldo anterior a v3: si no trae precios base, se usan $137 y $280 sin recalcular ventas ni costos FIFO.'
+      );
+    }
+    if (payload.formatVersion < 4) {
+      advertencias.push(
+        'Respaldo anterior a v4: si no trae la regla de la ruleta, se usa el umbral inicial de 3 perfumes.'
       );
     }
     if (this.identidad.esRestoreTest) {

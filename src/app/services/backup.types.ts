@@ -28,10 +28,17 @@ export const TABLAS_RESPALDO_V3 = [
   'ajustes_precio'
 ] as const;
 
+/** v4: umbral de la ruleta y giros ganados por venta. */
+export const TABLAS_RESPALDO_V4 = [
+  'ajustes_ruleta',
+  'ruleta_oportunidades'
+] as const;
+
 export const TABLAS_RESPALDO = [
   ...TABLAS_RESPALDO_V1,
   ...TABLAS_RESPALDO_V2,
-  ...TABLAS_RESPALDO_V3
+  ...TABLAS_RESPALDO_V3,
+  ...TABLAS_RESPALDO_V4
 ] as const;
 
 export type NombreTablaRespaldo = (typeof TABLAS_RESPALDO)[number];
@@ -71,7 +78,7 @@ export interface VistaPreviaRespaldo {
   metricas: MetricasPreviewRespaldo;
 }
 
-/** Completa tablas v2 y v3 vacías al leer respaldos v1 y v2. */
+/** Completa tablas nuevas vacías al leer respaldos anteriores. */
 export function normalizarPayloadRespaldo(
   payload: RespaldoPayload
 ): RespaldoPayload {

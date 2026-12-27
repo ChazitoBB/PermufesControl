@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="260" viewBox="0 0 1000 260" fill="none" role="img" aria-label="Curva dorada decorativa de encabezado">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="1000" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#B8914A" stop-opacity="0"/>
+      <stop offset="0.14" stop-color="#B8914A" stop-opacity="0.38"/>
+      <stop offset="0.34" stop-color="#D6AC62" stop-opacity="0.9"/>
+      <stop offset="0.53" stop-color="#F9E5B2"/>
+      <stop offset="0.67" stop-color="#D2A14E"/>
+      <stop offset="0.85" stop-color="#FFE4A3"/>
+      <stop offset="1" stop-color="#B8914A" stop-opacity="0.4"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-100%" width="140%" height="300%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+  </defs>
+  <!-- Un solo recorrido Bezier, sin esquinas ni zigzags. Interior y fondo transparentes. -->
+  <path d="M 4 195 C 144 198, 230 157, 344 134 C 484 104, 552 186, 674 142 C 786 103, 862 54, 996 45"
+        stroke="#D6AC62" stroke-width="14" stroke-linecap="round" opacity="0.26" filter="url(#glow)"/>
+  <path d="M 4 195 C 144 198, 230 157, 344 134 C 484 104, 552 186, 674 142 C 786 103, 862 54, 996 45"
+        stroke="url(#metal)" stroke-width="3.3" stroke-linecap="round"/>
+  <path d="M 6 201 C 147 203, 232 163, 346 140 C 485 110, 551 192, 676 148 C 789 109, 864 60, 996 51"
+        stroke="#F1D49B" stroke-opacity="0.18" stroke-width="1.2" stroke-linecap="round"/>
+</svg>

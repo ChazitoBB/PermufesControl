@@ -27,31 +27,32 @@
       <div class="buscador">
         <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
         <input id="filtroNombre" [(ngModel)]="filtroNombre" name="filtroNombre"
+          (ngModelChange)="reiniciarPagina()"
           placeholder="Nombre del perfume" />
       </div>
 
       <span class="pc-kicker">Clase</span>
       <div class="pc-chips" role="tablist" aria-label="Clase de perfume">
         <button type="button" class="pc-chip" [class.activo]="filtroTipo === ''"
-          (click)="filtroTipo = ''">Todas</button>
+          (click)="filtroTipo = ''; reiniciarPagina()">Todas</button>
         <button type="button" class="pc-chip" [class.activo]="filtroTipo === 'normal'"
-          (click)="filtroTipo = 'normal'">Normal</button>
+          (click)="filtroTipo = 'normal'; reiniciarPagina()">Normal</button>
         <button type="button" class="pc-chip" [class.activo]="filtroTipo === 'clasico'"
-          (click)="filtroTipo = 'clasico'">Especial clásico</button>
+          (click)="filtroTipo = 'clasico'; reiniciarPagina()">Especial clásico</button>
         <button type="button" class="pc-chip" [class.activo]="filtroTipo === 'arabe'"
-          (click)="filtroTipo = 'arabe'">Especial árabe</button>
+          (click)="filtroTipo = 'arabe'; reiniciarPagina()">Especial árabe</button>
       </div>
 
       <span class="pc-kicker">Categoría</span>
       <div class="pc-chips" role="tablist" aria-label="Categoría">
         <button type="button" class="pc-chip" [class.activo]="filtroCategoria === ''"
-          (click)="filtroCategoria = ''">Todas</button>
+          (click)="filtroCategoria = ''; reiniciarPagina()">Todas</button>
         <button type="button" class="pc-chip"
           *ngFor="let c of categorias"
           [class.activo]="filtroCategoria === c"
           [class.chip-mujer]="c === 'mujer'"
           [class.chip-hombre]="c === 'hombre'"
-          (click)="filtroCategoria = c">
+          (click)="filtroCategoria = c; reiniciarPagina()">
           {{ etiquetaCategoria(c) }}
         </button>
       </div>
@@ -59,7 +60,7 @@
       <div class="filtros-dobles">
         <div>
           <label for="filtroMl">Tamaño</label>
-          <select id="filtroMl" [(ngModel)]="filtroMl" name="filtroMl">
+          <select id="filtroMl" [(ngModel)]="filtroMl" name="filtroMl" (ngModelChange)="reiniciarPagina()">
             <option value="">Todos</option>
             <option [ngValue]="60">60 ml</option>
             <option [ngValue]="120">120 ml</option>
@@ -67,7 +68,8 @@
         </div>
         <div>
           <label for="filtroConcentracion">Concentración</label>
-          <select id="filtroConcentracion" [(ngModel)]="filtroConcentracion" name="filtroConcentracion">
+          <select id="filtroConcentracion" [(ngModel)]="filtroConcentracion" name="filtroConcentracion"
+            (ngModelChange)="reiniciarPagina()">
             <option value="">Todas</option>
             <option *ngFor="let c of concentraciones" [value]="c">{{ c || '(vacía)' }}</option>
           </select>
@@ -92,7 +94,7 @@
       <h3>Sin resultados</h3>
       <p>Ningún perfume coincide con ese filtro.</p>
       <button type="button" class="secundario"
-        (click)="filtroNombre = ''; filtroCategoria = ''; filtroMl = ''; filtroConcentracion = ''; filtroTipo = ''">
+        (click)="filtroNombre = ''; filtroCategoria = ''; filtroMl = ''; filtroConcentracion = ''; filtroTipo = ''; reiniciarPagina()">
         Limpiar filtros
       </button>
     </div>
@@ -102,25 +104,40 @@
       <span class="leyenda-hombre"><i class="punto hombre" aria-hidden="true"></i> Hombre</span>
     </p>
 
-    <div class="catalogo-rejilla" *ngIf="filtrados.length > 0">
+    <div class="catalogo-rejilla" *ngIf="filtrados.length > 0"
+      appDeslizarPagina
+      [pagina]="paginaVista"
+      [total]="filtrados.length"
+      [porPagina]="porPagina"
+      (paginaChange)="irAPagina($event)">
       <button type="button" class="catalogo-card"
-        *ngFor="let p of filtrados"
+        *ngFor="let p of filtradosPagina"
         [class.mujer]="p.categoria === 'mujer'"
         [class.hombre]="p.categoria === 'hombre'"
         [class.sin-clasificar]="p.categoria === 'sin_clasificar'"
-        [class.sin-stock]="unidadesDe(p.id) === 0"
+        [class.sin-stock]="unidadesDe(p.id) === 0 && !soloCatalogo(p)"
         (click)="verDetalle(p)"
         [attr.aria-label]="'Ver ' + p.nombre + ', ' + etiquetaCategoria(p.categoria)">
         <span class="catalogo-genero">{{ etiquetaCategoria(p.categoria) }}</span>
         <strong>{{ p.nombre }}</strong>
         <span class="catalogo-meta">
           <span>{{ p.mililitros }} ml</span>
-          <span class="uds" [class.cero]="unidadesDe(p.id) === 0">
-            {{ unidadesDe(p.id) === 0 ? 'Sin stock' : unidadesDe(p.id) + ' uds.' }}
+          <span class="uds" [class.cero]="unidadesDe(p.id) === 0 && !soloCatalogo(p)">
+            {{ soloCatalogo(p) ? 'Solo catálogo' : (unidadesDe(p.id) === 0 ? 'Sin stock' : unidadesDe(p.id) + ' uds.') }}
           </span>
         </span>
+        <span class="catalogo-concentracion" *ngIf="soloCatalogo(p)">
+          {{ presentarConcentracion(p.concentracion) }} · otra concentración
+        </span>
+        <span class="catalogo-desc" *ngIf="p.descripcion">{{ p.descripcion }}</span>
       </button>
     </div>
+    <app-paginacion
+      [pagina]="paginaVista"
+      [total]="filtrados.length"
+      [porPagina]="porPagina"
+      (paginaChange)="irAPagina($event)">
+    </app-paginacion>
 
     <div class="pc-overlay ficha" *ngIf="productoDetalle as p" animate.enter="pc-overlay-entra" animate.leave="pc-overlay-sale" (click)="cerrarDetalle()">
       <div class="pc-modal ficha" role="dialog" aria-modal="true"
@@ -148,6 +165,17 @@
           <span *ngIf="p.tipo_producto !== 'especial' && p.sigue_tarifa_general === 1">Tarifa general</span>
           <span *ngIf="p.tipo_producto !== 'especial' && p.sigue_tarifa_general !== 1">Precio individual</span>
         </div>
+        <p class="ayuda" *ngIf="soloCatalogo(p)">
+          Concentración {{ presentarConcentracion(p.concentracion) }}: esta esencia vive solo en catálogo.
+        </p>
+
+        <label for="catalogo-desc">Descripción</label>
+        <textarea id="catalogo-desc" name="descripcionEditar" rows="2"
+          [(ngModel)]="descripcionEditar"
+          placeholder="Ej. aroma dulce, cítrico, fuerte"></textarea>
+        <button type="button" class="secundario" [disabled]="ocupado" (click)="guardarDescripcion()">
+          Guardar descripción
+        </button>
 
         <div class="ficha-pie">
           <div>
@@ -155,15 +183,15 @@
             <strong>{{ formatoMXN(p.precio_venta_centavos) }}</strong>
           </div>
           <div>
-            <small>Unidades</small>
+            <small>{{ soloCatalogo(p) ? 'Ubicación' : 'Unidades' }}</small>
             <strong [class.positivo]="unidadesDe(p.id) > 0"
-                    [class.saldo-pendiente]="unidadesDe(p.id) === 0">
-              {{ unidadesDe(p.id) }}
+                    [class.saldo-pendiente]="unidadesDe(p.id) === 0 && !soloCatalogo(p)">
+              {{ soloCatalogo(p) ? 'Solo catálogo' : unidadesDe(p.id) }}
             </strong>
           </div>
         </div>
 
-        <button type="button" class="secundario" *ngIf="productoResurtir?.id !== p.id"
+        <button type="button" class="secundario" *ngIf="productoResurtir?.id !== p.id && !soloCatalogo(p)"
           (click)="abrirResurtir(p)">
           <ion-icon name="refresh-outline" aria-hidden="true"></ion-icon>
           Comprar más

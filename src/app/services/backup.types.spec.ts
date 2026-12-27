@@ -59,7 +59,9 @@ describe('BackupService.validarPayload (ficticio)', () => {
       promocion_codigos: [],
       promocion_canjes: [],
       ruleta_giros: [],
-      ajustes_precio: []
+      ajustes_precio: [],
+      ajustes_ruleta: [],
+      ruleta_oportunidades: []
     },
     counts: {
       clientes: 1,
@@ -73,7 +75,9 @@ describe('BackupService.validarPayload (ficticio)', () => {
       promocion_codigos: 0,
       promocion_canjes: 0,
       ruleta_giros: 0,
-      ajustes_precio: 0
+      ajustes_precio: 0,
+      ajustes_ruleta: 0,
+      ruleta_oportunidades: 0
     }
   });
 
@@ -109,6 +113,18 @@ describe('BackupService.validarPayload (ficticio)', () => {
     expect(() => servicio.validarPayload(v2)).not.toThrow();
     expect(v2.tables.ventas[0]!['precio_unitario_centavos']).toBe(28000);
     expect(v2.tables.ajustes_precio).toEqual([]);
+  });
+
+  it('acepta v3 sin tablas de ruleta y las completa vacías', () => {
+    const v3 = base();
+    v3.formatVersion = 3;
+    delete (v3.tables as { ajustes_ruleta?: unknown }).ajustes_ruleta;
+    delete (v3.tables as { ruleta_oportunidades?: unknown }).ruleta_oportunidades;
+    delete (v3.counts as { ajustes_ruleta?: unknown }).ajustes_ruleta;
+    delete (v3.counts as { ruleta_oportunidades?: unknown }).ruleta_oportunidades;
+    expect(() => servicio.validarPayload(v3)).not.toThrow();
+    expect(v3.tables.ajustes_ruleta).toEqual([]);
+    expect(v3.tables.ruleta_oportunidades).toEqual([]);
   });
 
   it('acepta v3 con precios base y rechaza importes inválidos', () => {

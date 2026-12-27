@@ -11,6 +11,7 @@ import {
   checkmarkCircleOutline,
   clipboardOutline,
   closeOutline,
+  createOutline,
   cloudUploadOutline,
   colorPaletteOutline,
   cubeOutline,
@@ -22,6 +23,7 @@ import {
   layersOutline,
   logoWhatsapp,
   peopleOutline,
+  personOutline,
   pricetagsOutline,
   refreshOutline,
   ribbonOutline,
@@ -38,6 +40,7 @@ import {
   warningOutline
 } from 'ionicons/icons';
 import { AppIdentityService } from './services/app-identity.service';
+import { AtrasNativoService } from './services/atras-nativo.service';
 
 @Component({
   selector: 'app-root',
@@ -45,7 +48,10 @@ import { AppIdentityService } from './services/app-identity.service';
   imports: [IonApp, IonRouterOutlet],
 })
 export class AppComponent implements OnInit {
-  constructor(private identidad: AppIdentityService) {
+  constructor(
+    private identidad: AppIdentityService,
+    private atrasNativo: AtrasNativoService
+  ) {
     addIcons({
       addOutline,
       alertCircleOutline,
@@ -56,6 +62,7 @@ export class AppComponent implements OnInit {
       checkmarkCircleOutline,
       clipboardOutline,
       closeOutline,
+      createOutline,
       cloudUploadOutline,
       colorPaletteOutline,
       cubeOutline,
@@ -67,6 +74,7 @@ export class AppComponent implements OnInit {
       layersOutline,
       logoWhatsapp,
       peopleOutline,
+      personOutline,
       pricetagsOutline,
       refreshOutline,
       ribbonOutline,
@@ -86,5 +94,6 @@ export class AppComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.identidad.inicializar();
+    await this.atrasNativo.iniciar();
   }
 }

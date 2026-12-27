@@ -19,6 +19,8 @@ import {
 } from './productos-clave.util';
 import {
   canonizarPorcentajeConcentracion,
+  esConcentracionEstandar,
+  esPerfumeSoloCatalogo,
   presentarConcentracionEncargo
 } from './concentracion-encargo.util';
 import {
@@ -204,6 +206,15 @@ describe('concentración de encargos', () => {
     const historicos = ['EDT', 'EDP', 'Parfum'];
     expect(historicos.map(presentarConcentracionEncargo)).toEqual(historicos);
     expect(presentarConcentracionEncargo('30')).toBe('30%');
+  });
+
+  it('trata vacía y la tarifa como concentración estándar', () => {
+    expect(esConcentracionEstandar('', '42%')).toBe(true);
+    expect(esConcentracionEstandar('42%', '42%')).toBe(true);
+    expect(esConcentracionEstandar('42', '42%')).toBe(true);
+    expect(esConcentracionEstandar('30%', '42%')).toBe(false);
+    expect(esPerfumeSoloCatalogo('50%', '42%')).toBe(true);
+    expect(esPerfumeSoloCatalogo('42%', '42%')).toBe(false);
   });
 });
 

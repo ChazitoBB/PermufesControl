@@ -36,11 +36,26 @@ import {
   ventasSqlPermitePrecioCero
 } from './ventas-precio-migracion.util';
 import { normalizarConcentrado } from './precios-base.util';
+import {
+  concentracionEfectiva,
+  esConcentracionEstandar
+} from './concentracion-encargo.util';
+import {
+  elegirAvatarGatito,
+  esAvatarGatito
+} from './cliente-avatar.util';
+import {
+  esSexoPersona,
+  normalizarSexo,
+  type SexoPersona
+} from './cliente-sexo.util';
 
 export interface Cliente {
   id: number;
   nombre: string;
   telefono: string;
+  avatar: string;
+  sexo: SexoPersona;
 }
 
 export interface Producto {
@@ -54,6 +69,7 @@ export interface Producto {
   tipo_producto: 'normal' | 'especial';
   condicion_especial: '' | 'clasico' | 'arabe' | string;
   sigue_tarifa_general: number;
+  descripcion: string;
 }
 
 export interface AjustesPrecioFila {
@@ -141,22 +157,26 @@ export type EstadoEncargo =
   | 'pedido'
   | 'conseguido'
   | 'entregado'
-  | 'cancelado';
+  | 'cancelado'
+  | 'sin_existencia';
 
 export interface Encargo {
   id: number;
   cliente_id: number;
   cliente: string;
+  telefono: string;
   nombre_perfume: string;
   mililitros: number;
   concentracion: string;
   cantidad: number;
   fecha_solicitud: string;
   notas: string;
+  sexo: SexoPersona;
   estado: EstadoEncargo;
   compra_id: number | null;
   operacion_venta_id: number | null;
   producto_id: number | null;
+  motivo_sin_existencia: string;
 }
 
 export type EstadoCodigoPremio = 'disponible' | 'utilizado' | 'anulado';
@@ -173,6 +193,30 @@ export interface CodigoPremio {
   creado_en: string;
   utilizado_en: string | null;
   sorpresa_entregada: number;
+}
+
+export type MotivoOportunidadRuleta = 'primera_compra' | 'umbral';
+export type EstadoOportunidadRuleta = 'pendiente' | 'usada' | 'anulada';
+
+export interface AjustesRuletaFila {
+  perfumes_para_giro: number;
+}
+
+export interface OportunidadRuleta {
+  id: number;
+  cliente_id: number;
+  cliente: string;
+  operacion_venta_id: number | null;
+  motivo: MotivoOportunidadRuleta;
+  estado: EstadoOportunidadRuleta;
+  creado_en: string;
+  usado_en: string | null;
+}
+
+export interface ResultadoVentaMultiple {
+  operacionId: number;
+  giroOtorgado: boolean;
+  motivoGiro: MotivoOportunidadRuleta | null;
 }
 
 export interface LineaOperacionVenta {
@@ -286,6 +330,8 @@ export class DatabaseService {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         nombre TEXT NOT NULL,
         telefono TEXT NOT NULL DEFAULT '',
+        avatar TEXT NOT NULL DEFAULT '',
+        sexo TEXT NOT NULL DEFAULT 'hombre',
         creado_en TEXT DEFAULT CURRENT_TIMESTAMP
       );
     `);
@@ -355,8 +401,78 @@ export class DatabaseService {
     // Agrupa líneas de una misma operación sin destruir ventas previas.
     await this.migrarOperacionesVenta();
     await this.migrarCatalogoEncargosPromociones();
+    await this.migrarAvataresClientes();
+    await this.migrarSexoClientesEncargos();
 
     await this.persistirWeb();
+  }
+
+  /**
+   * Agrega avatar a clientes sin tocar nombres, saldos ni operaciones.
+   * Solo rellena valores vacíos o inválidos, una sola vez.
+   */
+  private async migrarAvataresClientes(): Promise<void> {
+    await this.asegurarColumna(
+      'clientes',
+      'avatar',
+      `ALTER TABLE clientes ADD COLUMN avatar TEXT NOT NULL DEFAULT ''`
+    );
+    await this.asignarAvataresFaltantes();
+  }
+
+  private async asignarAvataresFaltantes(
+    dentroDeTransaccion = false
+  ): Promise<void> {
+    const resultado = await this.conexion!.query(
+      'SELECT id, avatar FROM clientes'
+    );
+    for (const fila of resultado.values ?? []) {
+      if (esAvatarGatito(fila.avatar)) continue;
+      await this.conexion!.run(
+        `UPDATE clientes SET avatar = ? WHERE id = ? AND (avatar IS NULL OR avatar = '' OR avatar = ?)`,
+        [elegirAvatarGatito(), Number(fila.id), String(fila.avatar ?? '')],
+        !dentroDeTransaccion
+      );
+    }
+  }
+
+  /**
+   * Agrega sexo a clientes y encargos sin tocar el resto de los datos.
+   * Encargos antiguos toman el sexo del cliente.
+   */
+  private async migrarSexoClientesEncargos(
+    dentroDeTransaccion = false
+  ): Promise<void> {
+    await this.asegurarColumna(
+      'clientes',
+      'sexo',
+      `ALTER TABLE clientes ADD COLUMN sexo TEXT NOT NULL DEFAULT 'hombre'`
+    );
+    await this.asegurarColumna(
+      'encargos',
+      'sexo',
+      `ALTER TABLE encargos ADD COLUMN sexo TEXT NOT NULL DEFAULT ''`
+    );
+    await this.conexion!.run(`
+      UPDATE clientes
+      SET sexo = 'hombre'
+      WHERE sexo IS NULL OR sexo NOT IN ('hombre', 'mujer')
+    `, [], !dentroDeTransaccion);
+    await this.conexion!.run(`
+      UPDATE encargos
+      SET sexo = COALESCE(
+        (
+          SELECT CASE
+            WHEN c.sexo IN ('hombre', 'mujer') THEN c.sexo
+            ELSE 'hombre'
+          END
+          FROM clientes c
+          WHERE c.id = encargos.cliente_id
+        ),
+        'hombre'
+      )
+      WHERE sexo IS NULL OR sexo NOT IN ('hombre', 'mujer')
+    `, [], !dentroDeTransaccion);
   }
 
   /**
@@ -388,6 +504,11 @@ export class DatabaseService {
       'productos',
       'sigue_tarifa_general',
       `ALTER TABLE productos ADD COLUMN sigue_tarifa_general INTEGER NOT NULL DEFAULT 0`
+    );
+    await this.asegurarColumna(
+      'productos',
+      'descripcion',
+      `ALTER TABLE productos ADD COLUMN descripcion TEXT NOT NULL DEFAULT ''`
     );
 
     await this.asegurarColumna(
@@ -421,14 +542,17 @@ export class DatabaseService {
         cantidad INTEGER NOT NULL CHECK (cantidad > 0),
         fecha_solicitud TEXT NOT NULL,
         notas TEXT NOT NULL DEFAULT '',
+        sexo TEXT NOT NULL DEFAULT '',
         estado TEXT NOT NULL DEFAULT 'pendiente'
-          CHECK (estado IN ('pendiente','pedido','conseguido','entregado','cancelado')),
+          CHECK (estado IN ('pendiente','pedido','conseguido','entregado','cancelado','sin_existencia')),
         compra_id INTEGER REFERENCES compras(id),
         operacion_venta_id INTEGER REFERENCES operaciones_venta(id),
         producto_id INTEGER REFERENCES productos(id),
+        motivo_sin_existencia TEXT NOT NULL DEFAULT '',
         creado_en TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
       );
     `);
+    await this.migrarEncargosSinExistencia();
 
     await this.conexion!.execute(`
       CREATE TABLE IF NOT EXISTS promocion_codigos (
@@ -474,6 +598,29 @@ export class DatabaseService {
     `);
 
     await this.conexion!.execute(`
+      CREATE TABLE IF NOT EXISTS ajustes_ruleta (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        perfumes_para_giro INTEGER NOT NULL
+          CHECK (perfumes_para_giro >= 1 AND perfumes_para_giro <= 99),
+        actualizado_en TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    await this.asegurarFilaAjustesRuletaEn(this.conexion!, false);
+
+    await this.conexion!.execute(`
+      CREATE TABLE IF NOT EXISTS ruleta_oportunidades (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cliente_id INTEGER NOT NULL REFERENCES clientes(id),
+        operacion_venta_id INTEGER REFERENCES operaciones_venta(id),
+        motivo TEXT NOT NULL CHECK (motivo IN ('primera_compra', 'umbral')),
+        estado TEXT NOT NULL DEFAULT 'pendiente'
+          CHECK (estado IN ('pendiente', 'usada', 'anulada')),
+        creado_en TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        usado_en TEXT
+      );
+    `);
+
+    await this.conexion!.execute(`
       CREATE TABLE IF NOT EXISTS ajustes_precio (
         id INTEGER PRIMARY KEY CHECK (id = 1),
         costo_base_centavos INTEGER NOT NULL CHECK (costo_base_centavos > 0),
@@ -507,6 +654,69 @@ export class DatabaseService {
     `);
 
     await this.migrarVentasPermitenPrecioCero();
+  }
+
+  /**
+   * Encargos antiguos no aceptan 'sin_existencia'. Recrea la tabla
+   * conservando filas y agrega el motivo.
+   */
+  private async migrarEncargosSinExistencia(): Promise<void> {
+    await this.asegurarColumna(
+      'encargos',
+      'motivo_sin_existencia',
+      `ALTER TABLE encargos ADD COLUMN motivo_sin_existencia TEXT NOT NULL DEFAULT ''`
+    );
+    const sql = await this.obtenerSqlTabla('encargos');
+    if (sql && sql.includes("'sin_existencia'")) {
+      return;
+    }
+    await this.ejecutarSinTx('PRAGMA foreign_keys = OFF');
+    await this.ejecutarSinTx(`DROP TABLE IF EXISTS encargos_estado_mig;`);
+    await this.ejecutarSinTx(`
+      CREATE TABLE encargos_estado_mig (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cliente_id INTEGER NOT NULL REFERENCES clientes(id),
+        nombre_perfume TEXT NOT NULL,
+        mililitros INTEGER NOT NULL CHECK (mililitros IN (60, 120)),
+        concentracion TEXT NOT NULL DEFAULT '',
+        cantidad INTEGER NOT NULL CHECK (cantidad > 0),
+        fecha_solicitud TEXT NOT NULL,
+        notas TEXT NOT NULL DEFAULT '',
+        sexo TEXT NOT NULL DEFAULT '',
+        estado TEXT NOT NULL DEFAULT 'pendiente'
+          CHECK (estado IN ('pendiente','pedido','conseguido','entregado','cancelado','sin_existencia')),
+        compra_id INTEGER REFERENCES compras(id),
+        operacion_venta_id INTEGER REFERENCES operaciones_venta(id),
+        producto_id INTEGER REFERENCES productos(id),
+        motivo_sin_existencia TEXT NOT NULL DEFAULT '',
+        creado_en TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    const infoEncargos = await this.conexion!.query('PRAGMA table_info(encargos)');
+    const columnasEncargos = (infoEncargos.values ?? []).map(
+      (c: { name: string }) => c.name
+    );
+    const sexoSelect = columnasEncargos.includes('sexo')
+      ? `COALESCE(sexo, '')`
+      : `''`;
+    await this.conexion!.run(
+      `INSERT INTO encargos_estado_mig (
+         id, cliente_id, nombre_perfume, mililitros, concentracion, cantidad,
+         fecha_solicitud, notas, sexo, estado, compra_id, operacion_venta_id,
+         producto_id, motivo_sin_existencia, creado_en
+       )
+       SELECT id, cliente_id, nombre_perfume, mililitros, concentracion, cantidad,
+         fecha_solicitud, notas, ${sexoSelect}, estado, compra_id, operacion_venta_id,
+         producto_id, COALESCE(motivo_sin_existencia, ''), creado_en
+       FROM encargos`,
+      [],
+      false
+    );
+    await this.ejecutarSinTx(`DROP TABLE encargos;`);
+    await this.ejecutarSinTx(
+      `ALTER TABLE encargos_estado_mig RENAME TO encargos;`
+    );
+    await this.ejecutarSinTx('PRAGMA foreign_keys = ON');
   }
 
   private async asegurarColumna(
@@ -852,18 +1062,71 @@ export class DatabaseService {
   async listarClientes(): Promise<Cliente[]> {
     await this.iniciar();
     const resultado = await this.conexion!.query(
-      'SELECT id, nombre, telefono FROM clientes ORDER BY id DESC'
+      'SELECT id, nombre, telefono, avatar, COALESCE(sexo, \'hombre\') AS sexo FROM clientes ORDER BY id DESC'
     );
-    return (resultado.values ?? []) as Cliente[];
+    return ((resultado.values ?? []) as Cliente[]).map(cliente => ({
+      ...cliente,
+      sexo: normalizarSexo(cliente.sexo)
+    }));
   }
 
-  async agregarCliente(nombre: string, telefono: string): Promise<void> {
+  async agregarCliente(
+    nombre: string,
+    telefono: string,
+    sexo: SexoPersona = 'hombre'
+  ): Promise<void> {
     this.asegurarEscrituraPermitida();
     await this.iniciar();
+    const nombreLimpio = nombre.trim();
+    const telefonoLimpio = telefono.trim();
+    if (!nombreLimpio) {
+      throw new Error('Ingresa el nombre del cliente.');
+    }
     await this.conexion!.run(
-      'INSERT INTO clientes (nombre, telefono) VALUES (?, ?)',
-      [nombre.trim(), telefono.trim()]
+      'INSERT INTO clientes (nombre, telefono, avatar, sexo) VALUES (?, ?, ?, ?)',
+      [nombreLimpio, telefonoLimpio, elegirAvatarGatito(), normalizarSexo(sexo)]
     );
+    await this.persistirWeb();
+  }
+
+  async actualizarCliente(
+    clienteId: number,
+    nombre: string,
+    telefono: string,
+    sexo?: SexoPersona
+  ): Promise<void> {
+    this.asegurarEscrituraPermitida();
+    await this.iniciar();
+    const nombreLimpio = nombre.trim();
+    const telefonoLimpio = telefono.trim();
+    if (
+      !Number.isSafeInteger(clienteId) || clienteId <= 0 ||
+      !nombreLimpio || nombreLimpio.length > 100 || telefonoLimpio.length > 20
+    ) {
+      throw new Error('Revisa los datos del cliente.');
+    }
+
+    const actual = await this.conexion!.query(
+      'SELECT id FROM clientes WHERE id = ?',
+      [clienteId]
+    );
+    if (!actual.values?.length) {
+      throw new Error('El cliente seleccionado no existe.');
+    }
+
+    const sexoLimpio = sexo == null ? null : normalizarSexo(sexo);
+    const actualizado = sexoLimpio
+      ? await this.conexion!.run(
+          'UPDATE clientes SET nombre = ?, telefono = ?, sexo = ? WHERE id = ?',
+          [nombreLimpio, telefonoLimpio, sexoLimpio, clienteId]
+        )
+      : await this.conexion!.run(
+          'UPDATE clientes SET nombre = ?, telefono = ? WHERE id = ?',
+          [nombreLimpio, telefonoLimpio, clienteId]
+        );
+    if ((actualizado.changes?.changes ?? 0) !== 1) {
+      throw new Error('No se pudo actualizar el cliente.');
+    }
     await this.persistirWeb();
   }
 
@@ -876,7 +1139,8 @@ export class DatabaseService {
              COALESCE(concentracion, '') AS concentracion,
              COALESCE(tipo_producto, 'normal') AS tipo_producto,
              COALESCE(condicion_especial, '') AS condicion_especial,
-             COALESCE(sigue_tarifa_general, 0) AS sigue_tarifa_general
+             COALESCE(sigue_tarifa_general, 0) AS sigue_tarifa_general,
+             COALESCE(descripcion, '') AS descripcion
       FROM productos ORDER BY nombre COLLATE NOCASE ASC, id DESC
     `);
     return (resultado.values ?? []) as Producto[];
@@ -949,6 +1213,7 @@ export class DatabaseService {
       tipoProducto?: 'normal' | 'especial';
       condicionEspecial?: '' | 'clasico' | 'arabe';
       sigueTarifa?: boolean;
+      descripcion?: string;
     }
   ): Promise<number> {
     this.asegurarEscrituraPermitida();
@@ -967,8 +1232,8 @@ export class DatabaseService {
       `INSERT INTO productos
        (nombre, mililitros, costo_referencia_centavos, precio_venta_centavos,
         categoria, concentracion, tipo_producto, condicion_especial,
-        sigue_tarifa_general)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        sigue_tarifa_general, descripcion)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         nombre.trim(),
         mililitros,
@@ -978,7 +1243,8 @@ export class DatabaseService {
         concentracionGuardada,
         clasificacion.tipoProducto,
         clasificacion.condicionEspecial,
-        clasificacion.sigueTarifa
+        clasificacion.sigueTarifa,
+        (extras?.descripcion ?? '').trim()
       ]
     );
     await this.persistirWeb();
@@ -1004,6 +1270,7 @@ export class DatabaseService {
     tipoProducto?: 'normal' | 'especial';
     condicionEspecial?: '' | 'clasico' | 'arabe';
     sigueTarifa?: boolean;
+    descripcion?: string;
   }): Promise<{ productoId: number; compraId: number }> {
     this.asegurarEscrituraPermitida();
     await this.iniciar();
@@ -1035,13 +1302,14 @@ export class DatabaseService {
         `INSERT INTO productos
          (nombre, mililitros, costo_referencia_centavos, precio_venta_centavos,
           categoria, concentracion, tipo_producto, condicion_especial,
-          sigue_tarifa_general)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          sigue_tarifa_general, descripcion)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           nombre.trim(), mililitros, costoCentavos, precioCentavos,
           categoria, concentracionGuardada,
           clasificacion.tipoProducto, clasificacion.condicionEspecial,
-          clasificacion.sigueTarifa
+          clasificacion.sigueTarifa,
+          (datos.descripcion ?? '').trim()
         ],
         false
       );
@@ -1123,6 +1391,84 @@ export class DatabaseService {
       [new Date().toISOString()],
       !dentroDeTransaccion
     );
+  }
+
+  private async asegurarFilaAjustesRuletaEn(
+    conexion: SQLiteDBConnection,
+    dentroDeTransaccion: boolean
+  ): Promise<void> {
+    const { PERFUMES_PARA_GIRO_DEFAULT } = await import('./ruleta-elegibilidad.util');
+    await conexion.run(
+      `INSERT INTO ajustes_ruleta
+         (id, perfumes_para_giro, actualizado_en)
+       SELECT 1, ?, ?
+       WHERE NOT EXISTS (SELECT 1 FROM ajustes_ruleta WHERE id = 1)`,
+      [PERFUMES_PARA_GIRO_DEFAULT, new Date().toISOString()],
+      !dentroDeTransaccion
+    );
+  }
+
+  async obtenerAjustesRuleta(): Promise<AjustesRuletaFila> {
+    await this.iniciar();
+    await this.asegurarFilaAjustesRuletaEn(this.conexion!, false);
+    const resultado = await this.conexion!.query(
+      `SELECT perfumes_para_giro FROM ajustes_ruleta WHERE id = 1`
+    );
+    const { PERFUMES_PARA_GIRO_DEFAULT, normalizarPerfumesParaGiro } =
+      await import('./ruleta-elegibilidad.util');
+    const valor = Number(resultado.values?.[0]?.perfumes_para_giro);
+    try {
+      return { perfumes_para_giro: normalizarPerfumesParaGiro(valor) };
+    } catch {
+      return { perfumes_para_giro: PERFUMES_PARA_GIRO_DEFAULT };
+    }
+  }
+
+  async guardarAjustesRuleta(perfumesParaGiro: number): Promise<void> {
+    this.asegurarEscrituraPermitida();
+    await this.iniciar();
+    const { normalizarPerfumesParaGiro } = await import('./ruleta-elegibilidad.util');
+    const cantidad = normalizarPerfumesParaGiro(perfumesParaGiro);
+    await this.conexion!.run(
+      `INSERT INTO ajustes_ruleta (id, perfumes_para_giro, actualizado_en)
+       VALUES (1, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         perfumes_para_giro = excluded.perfumes_para_giro,
+         actualizado_en = excluded.actualizado_en`,
+      [cantidad, new Date().toISOString()]
+    );
+    await this.persistirWeb();
+  }
+
+  async listarOportunidadesRuletaPendientes(): Promise<OportunidadRuleta[]> {
+    await this.iniciar();
+    const resultado = await this.conexion!.query(
+      `SELECT o.id, o.cliente_id, c.nombre AS cliente, o.operacion_venta_id,
+              o.motivo, o.estado, o.creado_en, o.usado_en
+       FROM ruleta_oportunidades o
+       JOIN clientes c ON c.id = o.cliente_id
+       WHERE o.estado = 'pendiente'
+       ORDER BY o.id DESC`
+    );
+    return (resultado.values ?? []) as OportunidadRuleta[];
+  }
+
+  async consumirOportunidadRuleta(oportunidadId: number): Promise<void> {
+    this.asegurarEscrituraPermitida();
+    await this.iniciar();
+    if (!Number.isSafeInteger(oportunidadId) || oportunidadId <= 0) {
+      throw new Error('No hay un giro pendiente.');
+    }
+    const marcado = await this.conexion!.run(
+      `UPDATE ruleta_oportunidades
+       SET estado = 'usada', usado_en = ?
+       WHERE id = ? AND estado = 'pendiente'`,
+      [new Date().toISOString(), oportunidadId]
+    );
+    if ((marcado.changes?.changes ?? 0) !== 1) {
+      throw new Error('Ese giro ya no está disponible.');
+    }
+    await this.persistirWeb();
   }
 
   private async clasificarAlta(
@@ -1249,6 +1595,7 @@ export class DatabaseService {
       concentracion?: string;
       tipoProducto?: 'normal' | 'especial';
       condicionEspecial?: '' | 'clasico' | 'arabe';
+      descripcion?: string;
     }
   ): Promise<void> {
     this.asegurarEscrituraPermitida();
@@ -1265,7 +1612,8 @@ export class DatabaseService {
 
     const actual = await this.conexion!.query(
       `SELECT id, COALESCE(tipo_producto, 'normal') AS tipo_producto,
-              COALESCE(condicion_especial, '') AS condicion_especial
+              COALESCE(condicion_especial, '') AS condicion_especial,
+              COALESCE(descripcion, '') AS descripcion
        FROM productos WHERE id = ?`,
       [productoId]
     );
@@ -1320,7 +1668,8 @@ export class DatabaseService {
       `UPDATE productos
        SET nombre = ?, mililitros = ?, costo_referencia_centavos = ?,
            precio_venta_centavos = ?, categoria = ?, concentracion = ?,
-           tipo_producto = ?, condicion_especial = ?, sigue_tarifa_general = ?
+           tipo_producto = ?, condicion_especial = ?, sigue_tarifa_general = ?,
+           descripcion = ?
        WHERE id = ?`,
       [
         nombre,
@@ -1332,6 +1681,9 @@ export class DatabaseService {
         clasificacion.tipoProducto,
         clasificacion.condicionEspecial,
         clasificacion.sigueTarifa,
+        datos.descripcion == null
+          ? String(fila.descripcion ?? '')
+          : datos.descripcion.trim(),
         productoId
       ]
     );
@@ -1379,7 +1731,7 @@ export class DatabaseService {
         await ejecutar('DELETE FROM promocion_codigos');
       } else if (alcance === 'todo') {
         for (const tabla of ORDEN_BORRADO_RESTAURACION) {
-          if (tabla === 'ajustes_precio') continue;
+          if (tabla === 'ajustes_precio' || tabla === 'ajustes_ruleta') continue;
           await ejecutar(`DELETE FROM ${tabla}`);
         }
       } else {
@@ -1415,6 +1767,10 @@ export class DatabaseService {
   ): Promise<void> {
     const filtro = ids ? `cliente_id = ?` : '1 = 1';
     const valores = ids ?? [];
+    await ejecutar(
+      `DELETE FROM ruleta_oportunidades WHERE ${filtro}`,
+      valores
+    );
     await ejecutar(
       `DELETE FROM promocion_canjes
        WHERE codigo_id IN (SELECT id FROM promocion_codigos WHERE ${filtro})
@@ -1489,6 +1845,10 @@ export class DatabaseService {
 
     if (operacionIds.length) {
       await ejecutar(
+        `DELETE FROM ruleta_oportunidades WHERE operacion_venta_id IN (${marcasOperaciones})`,
+        operacionIds
+      );
+      await ejecutar(
         `DELETE FROM promocion_canjes WHERE operacion_venta_id IN (${marcasOperaciones})`,
         operacionIds
       );
@@ -1529,6 +1889,7 @@ export class DatabaseService {
       [...valores, ...operacionIds]
     );
     if (!ids) {
+      await ejecutar('DELETE FROM ruleta_oportunidades');
       await ejecutar('DELETE FROM operaciones_venta');
     } else if (operacionIds.length) {
       await ejecutar(
@@ -1600,6 +1961,7 @@ export class DatabaseService {
     );
     await ejecutar('UPDATE operaciones_venta SET promocion_codigo_id = NULL');
     await ejecutar('UPDATE encargos SET operacion_venta_id = NULL');
+    await ejecutar('DELETE FROM ruleta_oportunidades');
     await ejecutar('DELETE FROM venta_consumos');
     await ejecutar('DELETE FROM ventas');
     await ejecutar('DELETE FROM operaciones_venta');
@@ -1676,7 +2038,7 @@ export class DatabaseService {
     abonoInicialCentavos: number;
     fecha: string;
     codigoPremio?: string | null;
-  }): Promise<number> {
+  }): Promise<ResultadoVentaMultiple> {
     this.asegurarEscrituraPermitida();
     await this.iniciar();
     const { clienteId, lineas, abonoInicialCentavos, fecha } = datos;
@@ -1709,6 +2071,10 @@ export class DatabaseService {
       await import('./promociones.util');
 
     let operacionId = 0;
+    let giro: { otorga: boolean; motivo: MotivoOportunidadRuleta | null } = {
+      otorga: false,
+      motivo: null
+    };
     await this.conexion!.beginTransaction();
     try {
       const clientes = await this.conexion!.query(
@@ -1915,6 +2281,12 @@ export class DatabaseService {
         ], false);
       }
 
+      giro = await this.otorgarOportunidadPorVentaEnTx(
+        clienteId,
+        operacionId,
+        lineasBase
+      );
+
       await this.conexion!.commitTransaction();
     } catch (error) {
       await this.conexion!.rollbackTransaction();
@@ -1922,7 +2294,51 @@ export class DatabaseService {
     }
 
     await this.persistirWeb();
-    return operacionId;
+    return {
+      operacionId,
+      giroOtorgado: giro.otorga,
+      motivoGiro: giro.motivo
+    };
+  }
+
+  private async otorgarOportunidadPorVentaEnTx(
+    clienteId: number,
+    operacionId: number,
+    lineas: Array<{ cantidad: number }>
+  ): Promise<{ otorga: boolean; motivo: MotivoOportunidadRuleta | null }> {
+    const {
+      PERFUMES_PARA_GIRO_DEFAULT,
+      contarPerfumesVenta,
+      evaluarGiroPorVenta
+    } = await import('./ruleta-elegibilidad.util');
+
+    const previas = await this.conexion!.query(
+      `SELECT COUNT(*) AS total FROM operaciones_venta
+       WHERE cliente_id = ? AND id != ?`,
+      [clienteId, operacionId]
+    );
+    const ajustes = await this.conexion!.query(
+      `SELECT perfumes_para_giro FROM ajustes_ruleta WHERE id = 1`
+    );
+    const umbral = Number(ajustes.values?.[0]?.perfumes_para_giro);
+    const evaluacion = evaluarGiroPorVenta({
+      esPrimeraCompra: (Number(previas.values?.[0]?.total) || 0) === 0,
+      perfumesEnVenta: contarPerfumesVenta(lineas),
+      perfumesParaGiro: Number.isSafeInteger(umbral) && umbral > 0
+        ? umbral
+        : PERFUMES_PARA_GIRO_DEFAULT
+    });
+    if (!evaluacion.otorga || !evaluacion.motivo) {
+      return { otorga: false, motivo: null };
+    }
+    await this.conexion!.run(
+      `INSERT INTO ruleta_oportunidades
+         (cliente_id, operacion_venta_id, motivo, estado)
+       VALUES (?, ?, ?, 'pendiente')`,
+      [clienteId, operacionId, evaluacion.motivo],
+      false
+    );
+    return { otorga: true, motivo: evaluacion.motivo };
   }
 
   async listarVentas(): Promise<Venta[]> {
@@ -2286,6 +2702,8 @@ export class DatabaseService {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         nombre TEXT NOT NULL,
         telefono TEXT NOT NULL DEFAULT '',
+        avatar TEXT NOT NULL DEFAULT '',
+        sexo TEXT NOT NULL DEFAULT 'hombre',
         creado_en TEXT DEFAULT CURRENT_TIMESTAMP
       );
     `);
@@ -2371,6 +2789,12 @@ export class DatabaseService {
     this.conexion = conexion;
     try {
       await this.migrarCatalogoEncargosPromociones();
+      await this.asegurarColumna(
+        'clientes',
+        'avatar',
+        `ALTER TABLE clientes ADD COLUMN avatar TEXT NOT NULL DEFAULT ''`
+      );
+      await this.migrarSexoClientesEncargos();
     } finally {
       this.conexion = prev;
     }
@@ -2424,6 +2848,9 @@ export class DatabaseService {
     const esperadoAjustado = { ...esperado };
     if ((esperado.ajustes_precio ?? 0) === 0 && obtenido.ajustes_precio === 1) {
       esperadoAjustado.ajustes_precio = 1;
+    }
+    if ((esperado.ajustes_ruleta ?? 0) === 0 && obtenido.ajustes_ruleta === 1) {
+      esperadoAjustado.ajustes_ruleta = 1;
     }
     const desfases = conteosCoinciden(esperadoAjustado, obtenido);
     if (desfases.length) {
@@ -2490,6 +2917,18 @@ export class DatabaseService {
     if ((Number(girosRotos.values?.[0]?.total) || 0) > 0) {
       throw new Error('Giros de ruleta inconsistentes tras la restauración.');
     }
+
+    const oportunidadesRotas = await conexion.query(`
+      SELECT COUNT(*) AS total
+      FROM ruleta_oportunidades o
+      LEFT JOIN clientes c ON c.id = o.cliente_id
+      LEFT JOIN operaciones_venta v ON v.id = o.operacion_venta_id
+      WHERE c.id IS NULL
+         OR (o.operacion_venta_id IS NOT NULL AND v.id IS NULL)
+    `);
+    if ((Number(oportunidadesRotas.values?.[0]?.total) || 0) > 0) {
+      throw new Error('Oportunidades de ruleta inconsistentes tras la restauración.');
+    }
   }
 
   /**
@@ -2513,6 +2952,7 @@ export class DatabaseService {
       await this.vaciarTablasNegocio(conexionTmp, false);
       await this.insertarPayloadEnConexion(conexionTmp, payload, false);
       await this.asegurarFilaAjustesPrecioEn(conexionTmp, false);
+      await this.asegurarFilaAjustesRuletaEn(conexionTmp, false);
       await this.validarIntegridadPostCarga(conexionTmp, payload.counts);
       const counts = await this.obtenerConteosDesdeConexion(conexionTmp);
       await conexionTmp.close();
@@ -2558,8 +2998,11 @@ export class DatabaseService {
         await this.vaciarTablasNegocio(this.conexion!, true);
         await this.insertarPayloadEnConexion(this.conexion!, payload, true);
         await this.asegurarFilaAjustesPrecioEn(this.conexion!, true);
+        await this.asegurarFilaAjustesRuletaEn(this.conexion!, true);
         await this.rellenarConcentradoNormalVacio(true);
         await this.validarIntegridadPostCarga(this.conexion!, payload.counts);
+        await this.asignarAvataresFaltantes(true);
+        await this.migrarSexoClientesEncargos(true);
         await this.conexion!.commitTransaction();
       } catch (error) {
         try {
@@ -2581,16 +3024,22 @@ export class DatabaseService {
   async listarEncargos(soloActivos = false): Promise<Encargo[]> {
     await this.iniciar();
     const sql = `
-      SELECT e.id, e.cliente_id, c.nombre AS cliente, e.nombre_perfume,
+      SELECT e.id, e.cliente_id, c.nombre AS cliente,
+        COALESCE(c.telefono, '') AS telefono, e.nombre_perfume,
         e.mililitros, e.concentracion, e.cantidad, e.fecha_solicitud,
-        e.notas, e.estado, e.compra_id, e.operacion_venta_id, e.producto_id
+        e.notas, e.estado, e.compra_id, e.operacion_venta_id, e.producto_id,
+        COALESCE(e.motivo_sin_existencia, '') AS motivo_sin_existencia,
+        COALESCE(NULLIF(e.sexo, ''), c.sexo, 'hombre') AS sexo
       FROM encargos e
       JOIN clientes c ON c.id = e.cliente_id
-      ${soloActivos ? `WHERE e.estado IN ('pendiente','pedido','conseguido')` : ''}
+      ${soloActivos ? `WHERE e.estado IN ('pendiente','pedido','conseguido','sin_existencia')` : ''}
       ORDER BY e.fecha_solicitud DESC, e.id DESC
     `;
     const r = await this.conexion!.query(sql);
-    return (r.values ?? []) as Encargo[];
+    return ((r.values ?? []) as Encargo[]).map(encargo => ({
+      ...encargo,
+      sexo: normalizarSexo(encargo.sexo)
+    }));
   }
 
   async crearEncargo(datos: {
@@ -2601,14 +3050,19 @@ export class DatabaseService {
     cantidad: number;
     fechaSolicitud: string;
     notas: string;
+    sexo: SexoPersona;
   }): Promise<number> {
     this.asegurarEscrituraPermitida();
     await this.iniciar();
+    const sexo = normalizarSexo(datos.sexo);
+    if (!esSexoPersona(sexo)) {
+      throw new Error('Elige el sexo del perfume.');
+    }
     const insertado = await this.conexion!.run(
       `INSERT INTO encargos (
          cliente_id, nombre_perfume, mililitros, concentracion,
-         cantidad, fecha_solicitud, notas, estado
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pendiente')`,
+         cantidad, fecha_solicitud, notas, sexo, estado
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pendiente')`,
       [
         datos.clienteId,
         datos.nombrePerfume.trim(),
@@ -2616,7 +3070,8 @@ export class DatabaseService {
         datos.concentracion,
         datos.cantidad,
         datos.fechaSolicitud,
-        datos.notas.trim()
+        datos.notas.trim(),
+        sexo
       ]
     );
     await this.persistirWeb();
@@ -2638,6 +3093,135 @@ export class DatabaseService {
       [estado, encargoId]
     );
     await this.persistirWeb();
+  }
+
+  async marcarEncargoSinExistencia(
+    encargoId: number,
+    motivo: string
+  ): Promise<void> {
+    this.asegurarEscrituraPermitida();
+    await this.iniciar();
+    const causa = motivo.trim();
+    if (!causa) {
+      throw new Error('Escribe por qué no hubo existencia.');
+    }
+    const r = await this.conexion!.query(
+      'SELECT estado FROM encargos WHERE id = ?',
+      [encargoId]
+    );
+    if (!r.values?.length) {
+      throw new Error('Encargo no encontrado.');
+    }
+    const estado = String(r.values[0].estado);
+    if (estado === 'entregado' || estado === 'conseguido') {
+      throw new Error('Ese encargo ya no se puede marcar sin existencia.');
+    }
+    await this.conexion!.run(
+      `UPDATE encargos
+       SET estado = 'sin_existencia', motivo_sin_existencia = ?
+       WHERE id = ?`,
+      [causa, encargoId]
+    );
+    await this.persistirWeb();
+  }
+
+  /** Cierra un encargo sin existencia después de avisar al cliente. */
+  async confirmarAvisoSinExistencia(encargoId: number): Promise<void> {
+    this.asegurarEscrituraPermitida();
+    await this.iniciar();
+    const r = await this.conexion!.query(
+      'SELECT estado FROM encargos WHERE id = ?',
+      [encargoId]
+    );
+    if (!r.values?.length) {
+      throw new Error('Encargo no encontrado.');
+    }
+    if (String(r.values[0].estado) !== 'sin_existencia') {
+      throw new Error('Ese encargo no está marcado sin existencia.');
+    }
+    await this.conexion!.run(
+      `UPDATE encargos SET estado = 'cancelado' WHERE id = ?`,
+      [encargoId]
+    );
+    await this.persistirWeb();
+  }
+
+  /**
+   * Marca el encargo como comprado. Concentración estándar entra a stock;
+   * otra concentración solo crea o reutiliza el perfume en catálogo.
+   */
+  async prepararEncargoComprado(
+    encargoId: number,
+    fecha: string,
+    concentracionPedida?: string
+  ): Promise<{ productoId: number; alStock: boolean }> {
+    this.asegurarEscrituraPermitida();
+    await this.iniciar();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+      throw new Error('Revisa la fecha de la compra.');
+    }
+    await this.conexion!.beginTransaction();
+    try {
+      const r = await this.conexion!.query(
+        'SELECT * FROM encargos WHERE id = ?',
+        [encargoId]
+      );
+      if (!r.values?.length) {
+        throw new Error('Encargo no encontrado.');
+      }
+      const encargo = r.values[0];
+      const estado = String(encargo.estado);
+      if (estado === 'entregado' || estado === 'cancelado' || estado === 'sin_existencia') {
+        throw new Error('Ese encargo ya no está pendiente de compra.');
+      }
+      const ajustes = await this.leerAjustesPrecio();
+      const concentracion = concentracionEfectiva(
+        String(concentracionPedida ?? encargo.concentracion ?? ''),
+        ajustes.concentrado_base
+      );
+      const alStock = esConcentracionEstandar(concentracion, ajustes.concentrado_base);
+      const productoId = await this.asegurarProductoDeEncargo(
+        String(encargo.nombre_perfume),
+        Number(encargo.mililitros),
+        concentracion,
+        ajustes,
+        normalizarSexo(encargo.sexo)
+      );
+      let compraId = encargo.compra_id == null ? null : Number(encargo.compra_id);
+      if (alStock && compraId == null) {
+        const producto = await this.conexion!.query(
+          `SELECT costo_referencia_centavos FROM productos WHERE id = ?`,
+          [productoId]
+        );
+        const costo = Number(producto.values?.[0]?.costo_referencia_centavos)
+          || ajustes.costo_base_centavos;
+        const compra = await this.conexion!.run(
+          `INSERT INTO compras
+           (producto_id, cantidad, costo_unitario_centavos, fecha)
+           VALUES (?, ?, ?, ?)`,
+          [productoId, Number(encargo.cantidad), costo, fecha],
+          false
+        );
+        const nuevoCompraId = compra.changes?.lastId;
+        if (typeof nuevoCompraId !== 'number' || nuevoCompraId <= 0) {
+          throw new Error('No se pudo registrar la compra del encargo.');
+        }
+        compraId = nuevoCompraId;
+      }
+      await this.conexion!.run(
+        `UPDATE encargos
+         SET estado = 'conseguido', producto_id = ?, compra_id = ?, concentracion = ?
+         WHERE id = ?`,
+        [productoId, compraId, concentracion, encargoId],
+        false
+      );
+      await this.conexion!.commitTransaction();
+      await this.persistirWeb();
+      return { productoId, alStock };
+    } catch (error) {
+      await this.conexion!.rollbackTransaction();
+      throw error;
+    }
   }
 
   /**
@@ -2696,6 +3280,111 @@ export class DatabaseService {
       await this.conexion!.rollbackTransaction();
       throw error;
     }
+  }
+
+  async venderEncargoListo(
+    encargoId: number,
+    abonoInicialCentavos: number,
+    fecha: string
+  ): Promise<ResultadoVentaMultiple> {
+    this.asegurarEscrituraPermitida();
+    await this.iniciar();
+    const r = await this.conexion!.query(
+      `SELECT e.*, p.precio_venta_centavos, p.costo_referencia_centavos,
+              p.concentracion AS producto_concentracion
+       FROM encargos e
+       LEFT JOIN productos p ON p.id = e.producto_id
+       WHERE e.id = ?`,
+      [encargoId]
+    );
+    if (!r.values?.length) {
+      throw new Error('Encargo no encontrado.');
+    }
+    const encargo = r.values[0];
+    if (String(encargo.estado) !== 'conseguido') {
+      throw new Error('Primero marca el encargo como comprado.');
+    }
+    if (encargo.operacion_venta_id != null) {
+      throw new Error('Ese encargo ya se vendió.');
+    }
+    const productoId = Number(encargo.producto_id);
+    if (!Number.isSafeInteger(productoId) || productoId <= 0) {
+      throw new Error('El encargo no tiene perfume vinculado.');
+    }
+    const cantidad = Number(encargo.cantidad);
+    const precio = Number(encargo.precio_venta_centavos);
+    if (!Number.isSafeInteger(cantidad) || cantidad <= 0 ||
+        !Number.isSafeInteger(precio) || precio < 0) {
+      throw new Error('Revisa piezas y precio del encargo.');
+    }
+    const disponibles = await this.unidadesDisponibles(productoId);
+    if (disponibles < cantidad) {
+      const ajustes = await this.leerAjustesPrecio();
+      const costo = Number(encargo.costo_referencia_centavos) || ajustes.costo_base_centavos;
+      await this.registrarCompra(productoId, cantidad - disponibles, costo, fecha);
+    }
+    const resultado = await this.registrarVentaMultiple({
+      clienteId: Number(encargo.cliente_id),
+      lineas: [{ productoId, cantidad, precioCentavos: precio }],
+      abonoInicialCentavos,
+      fecha
+    });
+    await this.vincularVentaEncargo(encargoId, resultado.operacionId);
+    return resultado;
+  }
+
+  private async unidadesDisponibles(productoId: number): Promise<number> {
+    const existencias = await this.listarExistencias();
+    return existencias.find(e => e.producto_id === productoId)?.unidades ?? 0;
+  }
+
+  private async asegurarProductoDeEncargo(
+    nombre: string,
+    mililitros: number,
+    concentracion: string,
+    ajustes: AjustesPrecioFila,
+    sexo: SexoPersona
+  ): Promise<number> {
+    const productos = await this.conexion!.query(
+      `SELECT id, nombre, mililitros, COALESCE(concentracion, '') AS concentracion
+       FROM productos
+       ORDER BY id ASC`
+    );
+    const existente = (productos.values ?? []).find((p: {
+      id: number;
+      nombre: string;
+      mililitros: number;
+      concentracion: string;
+    }) =>
+      String(p.nombre).trim().toLocaleLowerCase('es-MX') === nombre.trim().toLocaleLowerCase('es-MX')
+      && Number(p.mililitros) === mililitros
+      && concentracionEfectiva(p.concentracion, ajustes.concentrado_base)
+        .toLocaleLowerCase('es-MX') === concentracion.toLocaleLowerCase('es-MX')
+    );
+    if (existente) {
+      return Number(existente.id);
+    }
+    const insertado = await this.conexion!.run(
+      `INSERT INTO productos
+       (nombre, mililitros, costo_referencia_centavos, precio_venta_centavos,
+        categoria, concentracion, tipo_producto, condicion_especial,
+        sigue_tarifa_general, descripcion)
+       VALUES (?, ?, ?, ?, ?, ?, 'normal', '', 1, '')`,
+      [
+        nombre.trim(),
+        mililitros,
+        ajustes.costo_base_centavos,
+        ajustes.precio_base_centavos,
+        sexo,
+        concentracion
+      ],
+      false
+    );
+    const id = insertado.changes?.lastId;
+    if (typeof id !== 'number' || id <= 0) {
+      throw new Error('No se pudo agregar el perfume al catálogo.');
+    }
+    return id;
   }
 
   async vincularVentaEncargo(

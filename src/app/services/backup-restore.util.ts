@@ -9,6 +9,7 @@ import { TABLAS_RESPALDO } from './backup.types';
 /** Borrado en orden seguro respecto a FKs. */
 export const ORDEN_BORRADO_RESTAURACION: NombreTablaRespaldo[] = [
   'promocion_canjes',
+  'ruleta_oportunidades',
   'ruleta_giros',
   'promocion_codigos',
   'encargos',
@@ -19,7 +20,8 @@ export const ORDEN_BORRADO_RESTAURACION: NombreTablaRespaldo[] = [
   'compras',
   'productos',
   'clientes',
-  'ajustes_precio'
+  'ajustes_precio',
+  'ajustes_ruleta'
 ];
 
 /** Inserción en orden seguro respecto a FKs. */
@@ -35,7 +37,9 @@ export const ORDEN_INSERCION_RESTAURACION: NombreTablaRespaldo[] = [
   'promocion_codigos',
   'promocion_canjes',
   'ruleta_giros',
-  'ajustes_precio'
+  'ruleta_oportunidades',
+  'ajustes_precio',
+  'ajustes_ruleta'
 ];
 
 export function construirInsertSql(

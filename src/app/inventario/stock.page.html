@@ -1,4 +1,4 @@
-<ion-header [translucent]="true">
+<ion-header class="inv-stock-header ion-no-border" [translucent]="true">
   <ion-toolbar>
     <ion-buttons slot="start">
       <ion-back-button [defaultHref]="rutaInventario" text="Inventario"></ion-back-button>
@@ -8,11 +8,12 @@
 </ion-header>
 
 <ion-content [fullscreen]="true">
-  <div class="contenedor inv-pagina">
-    <div class="encabezado inv-encabezado">
+  <div class="contenedor inv-pagina inv-stock-pagina">
+    <div class="inv-stock-hero">
       <p class="subtitulo">Inventario</p>
       <h1>Ver stock</h1>
       <p>Consulta tus existencias.</p>
+      <img class="pc-onda-encabezado" src="assets/branding/luxury-gold/onda_encabezado_luxury.png" alt="" aria-hidden="true" />
     </div>
 
     <p class="error" *ngIf="errorCarga">{{ errorCarga }}</p>
@@ -31,22 +32,22 @@
         <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
         <input id="buscar-stock" name="busqueda" type="search"
           placeholder="Buscar por nombre o referencia"
-          [(ngModel)]="busqueda" autocomplete="off" />
+          [(ngModel)]="busqueda" (ngModelChange)="reiniciarPagina()" autocomplete="off" />
       </div>
 
       <div class="pc-chips inv-filtros" role="tablist" aria-label="Género">
         <button type="button" class="pc-chip" role="tab" [class.activo]="filtroGenero === ''"
           [attr.aria-selected]="filtroGenero === ''"
-          (click)="filtroGenero = ''">Todos</button>
+          (click)="filtroGenero = ''; reiniciarPagina()">Todos</button>
         <button type="button" class="pc-chip" role="tab" [class.activo]="filtroGenero === 'hombre'"
           [attr.aria-selected]="filtroGenero === 'hombre'"
-          (click)="filtroGenero = 'hombre'">Hombre</button>
+          (click)="filtroGenero = 'hombre'; reiniciarPagina()">Hombre</button>
         <button type="button" class="pc-chip" role="tab" [class.activo]="filtroGenero === 'mujer'"
           [attr.aria-selected]="filtroGenero === 'mujer'"
-          (click)="filtroGenero = 'mujer'">Mujer</button>
+          (click)="filtroGenero = 'mujer'; reiniciarPagina()">Mujer</button>
         <button type="button" class="pc-chip" role="tab" [class.activo]="filtroGenero === 'sin_clasificar'"
           [attr.aria-selected]="filtroGenero === 'sin_clasificar'"
-          (click)="filtroGenero = 'sin_clasificar'">Sin clasificar</button>
+          (click)="filtroGenero = 'sin_clasificar'; reiniciarPagina()">Sin clasificar</button>
       </div>
 
       <div class="lista-header inv-lista-header">
@@ -76,9 +77,14 @@
         <span><i class="punto arabe" aria-hidden="true"></i> Árabe</span>
       </p>
 
-      <div class="inv-stock-lista inv-stock-rejilla" *ngIf="productosVisibles.length > 0">
+      <div class="inv-stock-lista inv-stock-rejilla" *ngIf="productosVisibles.length > 0"
+        appDeslizarPagina
+        [pagina]="paginaVista"
+        [total]="productosVisibles.length"
+        [porPagina]="porPagina"
+        (paginaChange)="irAPagina($event)">
         <div class="inv-stock-card"
-          *ngFor="let producto of productosVisibles"
+          *ngFor="let producto of productosPagina"
           [class.mujer]="producto.categoria === 'mujer'"
           [class.hombre]="producto.categoria === 'hombre'"
           [class.arabe]="esArabe(producto)"
@@ -107,12 +113,19 @@
           </div>
         </div>
       </div>
+      <app-paginacion
+        [pagina]="paginaVista"
+        [total]="productosVisibles.length"
+        [porPagina]="porPagina"
+        (paginaChange)="irAPagina($event)">
+      </app-paginacion>
     </ng-container>
 
-    <button type="button" class="btn-cancelar" (click)="volverInventario()">
+    <button type="button" class="btn-cancelar inv-volver" (click)="volverInventario()">
       <ion-icon name="arrow-back-outline" aria-hidden="true"></ion-icon>
       Volver a Inventario
     </button>
+    <img class="pc-onda-inferior" src="assets/branding/luxury-gold/onda_inferior_stock_luxury.png" alt="" aria-hidden="true" />
 
     <div class="pc-overlay ficha" *ngIf="productoDetalle as detalle" animate.enter="pc-overlay-entra" animate.leave="pc-overlay-sale" (click)="cerrarDetalle()">
       <div class="pc-modal ficha" role="dialog" aria-modal="true"
@@ -145,6 +158,7 @@
             </span>
           </div>
           <p class="ayuda" *ngIf="detalle.concentracion">Concentración: {{ detalle.concentracion }}</p>
+          <p class="ayuda" *ngIf="detalle.descripcion">{{ detalle.descripcion }}</p>
 
           <div class="precios">
             <div>
@@ -238,6 +252,11 @@
           <input id="editar-conc" name="concentracionEditar" type="text" maxlength="40"
             [(ngModel)]="concentracionEditar" />
         </ng-container>
+
+        <label for="editar-desc">Descripción</label>
+        <textarea id="editar-desc" name="descripcionEditar" rows="2"
+          [(ngModel)]="descripcionEditar"
+          placeholder="Ej. aroma dulce, cítrico, fuerte"></textarea>
 
         <div class="dos-columnas">
           <div>

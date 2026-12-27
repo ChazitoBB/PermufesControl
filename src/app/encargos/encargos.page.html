@@ -33,94 +33,168 @@
     </div>
 
     <ng-container *ngIf="listo">
-      <div class="venta-pasos encargo-vistas" role="tablist" aria-label="Vistas de encargos">
-        <button type="button" class="venta-paso" role="tab"
-          [class.activo]="vista === 'resumen'" [attr.aria-selected]="vista === 'resumen'"
-          (click)="cambiarVista('resumen')">
-          <span>{{ resumen.length }}</span>
-          Resumen
-        </button>
-        <button type="button" class="venta-paso" role="tab"
-          [class.activo]="vista === 'general'" [attr.aria-selected]="vista === 'general'"
-          (click)="cambiarVista('general')">
-          <span>{{ pendientes.length }}</span>
-          General
-        </button>
+      <div class="vacio" *ngIf="resumen.length === 0">
+        <ion-icon name="bag-handle-outline" aria-hidden="true"></ion-icon>
+        <h3>Sin encargos</h3>
+        <p>Los encargos se registran desde la ficha de cada cliente.</p>
       </div>
 
-      <section *ngIf="vista === 'resumen'" animate.enter="pc-panel-entra" animate.leave="pc-panel-sale">
-        <div class="vacio" *ngIf="resumen.length === 0">
-          <ion-icon name="bag-handle-outline" aria-hidden="true"></ion-icon>
-          <h3>Sin encargos pendientes</h3>
-          <p>Los encargos se registran desde la ficha de cada cliente.</p>
-        </div>
-
-        <button type="button" class="encargo-resumen" *ngFor="let perfume of resumen"
-          animate.enter="venta-linea-entra" (click)="abrirPerfume(perfume)">
-          <span>
-            <strong>{{ perfume.nombre }}</strong>
-            <small>Toca para ver tamaño, piezas y concentrado</small>
-          </span>
-          <strong>{{ perfume.piezas }} {{ perfume.piezas === 1 ? 'pza' : 'pzas' }}</strong>
-        </button>
-      </section>
-
-      <section *ngIf="vista === 'general'" animate.enter="pc-panel-entra" animate.leave="pc-panel-sale">
-        <div class="vacio" *ngIf="pendientes.length === 0">
-          <ion-icon name="clipboard-outline" aria-hidden="true"></ion-icon>
-          <h3>Sin encargos pendientes</h3>
-          <p>Cuando un cliente encargue un perfume, aparecerá aquí con sus datos.</p>
-        </div>
-
-        <article class="card-encargo encargo-general" *ngFor="let encargo of pendientes"
+      <div class="encargo-resumen-rejilla" *ngIf="resumen.length > 0"
+        appDeslizarPagina
+        [pagina]="paginaVista"
+        [total]="resumen.length"
+        (paginaChange)="pagina = $event">
+        <div class="encargo-resumen encargo-compacto"
+          *ngFor="let encargo of resumenPagina"
+          [class.conseguido]="encargo.estado === 'conseguido'"
+          [class.sin-existencia]="encargo.estado === 'sin_existencia'"
           animate.enter="venta-linea-entra">
+          <button type="button" class="encargo-resumen-abrir" (click)="abrirEncargo(encargo)">
+            <strong>{{ encargo.nombre_perfume }}</strong>
+            <small>{{ encargo.cliente }}</small>
+            <small>{{ encargo.cantidad }} {{ encargo.cantidad === 1 ? 'pza' : 'pzas' }}</small>
+          </button>
+          <a class="encargo-wa"
+            *ngIf="(encargo.estado === 'conseguido' || encargo.estado === 'sin_existencia') && telefonoWhatsApp(encargo)"
+            [href]="enlaceWhatsApp(encargo)" target="_blank" rel="noopener"
+            [attr.aria-label]="'Avisar por WhatsApp a ' + encargo.cliente"
+            (click)="$event.stopPropagation()">
+            <ion-icon name="logo-whatsapp" aria-hidden="true"></ion-icon>
+          </a>
+          <button type="button" class="encargo-vender" *ngIf="encargo.estado === 'conseguido'"
+            [disabled]="ocupado" (click)="abrirVenta(encargo)">
+            Vender
+          </button>
+          <button type="button" class="encargo-vender" *ngIf="encargo.estado === 'sin_existencia'"
+            [disabled]="ocupado" (click)="confirmarAvisoCliente(encargo)">
+            Informado
+          </button>
+        </div>
+      </div>
+      <app-paginacion
+        [pagina]="paginaVista"
+        [total]="resumen.length"
+        (paginaChange)="pagina = $event">
+      </app-paginacion>
+    </ng-container>
+  </div>
+
+  <div class="pc-overlay ficha" *ngIf="encargoAbierto as encargo"
+    animate.enter="pc-overlay-entra" animate.leave="pc-overlay-sale"
+    (click)="cerrarEncargo()">
+    <div class="pc-modal ficha encargo-detalle" role="dialog" aria-modal="true"
+      aria-label="Resumen del encargo" (click)="$event.stopPropagation()">
+      <div class="ficha-cabeza">
+        <button type="button" class="ficha-cerrar" (click)="cerrarEncargo()" aria-label="Cerrar">
+          <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
+        </button>
+        <div class="producto-header">
+          <h3>{{ encargo.nombre_perfume }}</h3>
+        </div>
+      </div>
+      <div class="ficha-cuerpo">
+        <article class="card-encargo encargo-general"
+          [class.conseguido]="encargo.estado === 'conseguido'"
+          [class.sin-existencia]="encargo.estado === 'sin_existencia'">
           <div class="perfume-top">
             <strong>{{ encargo.cliente }}</strong>
             <span class="pc-badge" [ngClass]="'estado-' + encargo.estado">{{ etiquetaEstado(encargo.estado) }}</span>
           </div>
-          <span class="encargo-perfume">{{ encargo.nombre_perfume }}</span>
           <div class="encargo-datos">
             <span>{{ encargo.mililitros }} ml</span>
             <span>{{ encargo.cantidad }} {{ encargo.cantidad === 1 ? 'pieza' : 'piezas' }}</span>
-            <span>{{ presentarConcentracion(encargo.concentracion) }}</span>
+            <span>{{ etiquetaSexo(encargo.sexo) }}</span>
+            <span *ngIf="!pendienteDePedido(encargo)">{{ presentarConcentracion(encargo.concentracion) }}</span>
           </div>
+          <label class="encargo-conc-pedido" *ngIf="pendienteDePedido(encargo)" for="encargo-conc-pedido">
+            Concentración
+            <input id="encargo-conc-pedido" name="concentracionPedido" type="text" inputmode="decimal"
+              [placeholder]="concentradoBase" [(ngModel)]="concentracionPedido" />
+          </label>
           <small>{{ formatoFecha(encargo.fecha_solicitud) }}{{ encargo.notas ? ' · ' + encargo.notas : '' }}</small>
-          <div class="acciones">
-            <button type="button" [disabled]="ocupado" (click)="cambiarEstado(encargo, 'pedido')">Pedido</button>
-            <button type="button" class="ancho" [disabled]="ocupado" (click)="marcarConseguidoConCompra(encargo)">Conseguido + compra</button>
-            <button type="button" [disabled]="ocupado" (click)="cambiarEstado(encargo, 'cancelado')">Cancelar</button>
-            <a [routerLink]="['/tabs/tab2/venta', encargo.cliente_id]">Ir a venta</a>
+          <small *ngIf="telefonoVisible(encargo)">{{ telefonoVisible(encargo) }}</small>
+          <small class="encargo-aviso" *ngIf="soloCatalogo(encargo) && pendienteDePedido(encargo)">
+            Concentración distinta: al pedirlo quedará solo en catálogo.
+          </small>
+          <p class="error" *ngIf="error && pendienteDePedido(encargo)">{{ error }}</p>
+          <small class="encargo-aviso" *ngIf="encargo.estado === 'sin_existencia' && encargo.motivo_sin_existencia">
+            Motivo: {{ encargo.motivo_sin_existencia }}
+          </small>
+          <div class="acciones encargo-acciones" *ngIf="encargo.estado === 'pendiente' || encargo.estado === 'pedido'">
+            <button type="button" [disabled]="ocupado" (click)="marcarPedido(encargo)">Pedido</button>
+            <button type="button" [disabled]="ocupado" (click)="abrirSinExistencia(encargo)">Sin existencia</button>
           </div>
+          <button type="button" class="btn-principal" *ngIf="encargo.estado === 'conseguido'"
+            [disabled]="ocupado" (click)="abrirVenta(encargo)">
+            Vender encargo
+          </button>
+          <a class="btn-wa" *ngIf="encargo.estado === 'conseguido' && telefonoWhatsApp(encargo)"
+            [href]="enlaceWhatsApp(encargo)" target="_blank" rel="noopener">
+            <ion-icon name="logo-whatsapp" aria-hidden="true"></ion-icon>
+            Avisar que ya está
+          </a>
+          <p class="ayuda" *ngIf="encargo.estado === 'conseguido' && !telefonoWhatsApp(encargo)">
+            Este cliente no tiene teléfono para WhatsApp.
+          </p>
+          <a class="btn-wa" *ngIf="encargo.estado === 'sin_existencia' && telefonoWhatsApp(encargo)"
+            [href]="enlaceWhatsApp(encargo)" target="_blank" rel="noopener">
+            <ion-icon name="logo-whatsapp" aria-hidden="true"></ion-icon>
+            Avisar que no hubo existencia
+          </a>
+          <p class="ayuda" *ngIf="encargo.estado === 'sin_existencia' && !telefonoWhatsApp(encargo)">
+            Este cliente no tiene teléfono para WhatsApp.
+          </p>
+          <button type="button" class="btn-principal" *ngIf="encargo.estado === 'sin_existencia'"
+            [disabled]="ocupado" (click)="confirmarAvisoCliente(encargo)">
+            Ya se le informó
+          </button>
+          <p class="error" *ngIf="error && encargo.estado === 'sin_existencia'">{{ error }}</p>
         </article>
-      </section>
-    </ng-container>
-  </div>
-
-  <div class="pc-overlay ficha" *ngIf="perfumeAbierto as perfume"
-    animate.enter="pc-overlay-entra" animate.leave="pc-overlay-sale"
-    (click)="cerrarPerfume()">
-    <div class="pc-modal ficha encargo-detalle" role="dialog" aria-modal="true"
-      aria-label="Detalle del perfume encargado" (click)="$event.stopPropagation()">
-      <div class="ficha-cabeza">
-        <button type="button" class="ficha-cerrar" (click)="cerrarPerfume()" aria-label="Cerrar">
-          <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
-        </button>
-        <div class="producto-header">
-          <h3>{{ perfume.nombre }}</h3>
-        </div>
-      </div>
-      <div class="ficha-cuerpo">
-        <p class="encargo-detalle-total">
-          {{ perfume.piezas }} {{ perfume.piezas === 1 ? 'pieza encargada' : 'piezas encargadas' }}
-        </p>
-        <div class="encargo-variante" *ngFor="let variante of perfume.variantes">
-          <span>
-            <strong>{{ variante.mililitros }} ml</strong>
-            <small>{{ presentarConcentracion(variante.concentracion) }}</small>
-          </span>
-          <strong>{{ variante.piezas }} {{ variante.piezas === 1 ? 'pieza' : 'piezas' }}</strong>
-        </div>
       </div>
     </div>
+  </div>
+
+  <div class="pc-overlay encargo-capa" *ngIf="encargoSinStock as encargo"
+    animate.enter="pc-overlay-entra" animate.leave="pc-overlay-sale"
+    (click)="encargoSinStock = null">
+    <form class="pc-modal inv-reponer-modal formulario-compra" role="dialog" aria-modal="true"
+      aria-label="Motivo sin existencia" (click)="$event.stopPropagation()"
+      (ngSubmit)="confirmarSinExistencia()">
+      <h2>Sin existencia</h2>
+      <p class="ayuda">{{ encargo.cliente }} · {{ encargo.nombre_perfume }}</p>
+      <label for="motivo-sin-stock">¿Por qué no hubo existencia?</label>
+      <textarea id="motivo-sin-stock" name="motivoSinStock" rows="3"
+        [(ngModel)]="motivoSinStock" placeholder="Ej. el proveedor no lo tiene"></textarea>
+      <p class="error" *ngIf="error">{{ error }}</p>
+      <button type="submit" class="btn-principal" [disabled]="ocupado">
+        {{ ocupado ? 'Guardando...' : 'Guardar motivo' }}
+      </button>
+      <button type="button" class="btn-cancelar" [disabled]="ocupado" (click)="encargoSinStock = null">
+        Cancelar
+      </button>
+    </form>
+  </div>
+
+  <div class="pc-overlay encargo-capa" *ngIf="encargoVenta as encargo"
+    animate.enter="pc-overlay-entra" animate.leave="pc-overlay-sale"
+    (click)="encargoVenta = null">
+    <form class="pc-modal inv-reponer-modal formulario-compra" role="dialog" aria-modal="true"
+      aria-label="Vender encargo" (click)="$event.stopPropagation()"
+      (ngSubmit)="confirmarVentaEncargo()">
+      <h2>Vender encargo</h2>
+      <p class="ayuda">{{ encargo.cliente }} · {{ encargo.nombre_perfume }} · {{ encargo.cantidad }} pza</p>
+      <p class="encargo-detalle-total">Total {{ formatoMXN(totalVentaCentavos) }}</p>
+      <label for="pago-encargo">Pago inicial ($)</label>
+      <input id="pago-encargo" name="pagoVenta" type="text" inputmode="decimal"
+        [(ngModel)]="pagoVenta" />
+      <p class="ayuda">Si el pago es menor al total, el resto queda como saldo del cliente.</p>
+      <p class="error" *ngIf="error">{{ error }}</p>
+      <button type="submit" class="btn-principal" [disabled]="ocupado">
+        {{ ocupado ? 'Guardando...' : 'Confirmar venta' }}
+      </button>
+      <button type="button" class="btn-cancelar" [disabled]="ocupado" (click)="encargoVenta = null">
+        Cancelar
+      </button>
+    </form>
   </div>
 </ion-content>

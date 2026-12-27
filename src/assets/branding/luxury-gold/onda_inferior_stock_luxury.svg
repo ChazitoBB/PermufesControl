@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="240" viewBox="0 0 1200 240" fill="none" role="img" aria-label="Onda dorada decorativa inferior de inventario">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="1200" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#B8914A" stop-opacity="0"/>
+      <stop offset="0.22" stop-color="#CFA75A" stop-opacity="0.22"/>
+      <stop offset="0.42" stop-color="#D6AC62" stop-opacity="0.75"/>
+      <stop offset="0.57" stop-color="#FFE8B2" stop-opacity="0.95"/>
+      <stop offset="0.72" stop-color="#D6AC62" stop-opacity="0.85"/>
+      <stop offset="0.88" stop-color="#F1D49B" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#B8914A" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-15%" y="-130%" width="130%" height="360%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+  </defs>
+  <!-- Diseñada para la parte inferior del contenido de Ver stock, detrás de la UI. -->
+  <path d="M 4 204 C 158 216, 235 182, 363 140 C 473 103, 565 87, 671 128 C 781 169, 877 90, 961 67 C 1046 44, 1107 46, 1196 13"
+        stroke="#D6AC62" stroke-width="13" stroke-linecap="round" opacity="0.20" filter="url(#glow)"/>
+  <path d="M 4 204 C 158 216, 235 182, 363 140 C 473 103, 565 87, 671 128 C 781 169, 877 90, 961 67 C 1046 44, 1107 46, 1196 13"
+        stroke="url(#metal)" stroke-width="3.1" stroke-linecap="round"/>
+  <path d="M 4 211 C 158 224, 235 190, 365 147 C 473 110, 565 94, 671 135 C 781 176, 877 97, 963 74 C 1046 51, 1107 53, 1196 20"
+        stroke="#F1D49B" stroke-opacity="0.15" stroke-width="1.1" stroke-linecap="round"/>
+</svg>

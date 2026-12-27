@@ -17,6 +17,7 @@ const producto = (parcial: Partial<Producto> & Pick<Producto, 'id' | 'nombre'>):
   tipo_producto: 'normal',
   condicion_especial: '',
   sigue_tarifa_general: 1,
+  descripcion: '',
   ...parcial
 });
 
@@ -55,7 +56,7 @@ function crearBase() {
       concentrado_base: '42%'
     })),
     agregarProducto: vi.fn(async () => 5),
-    crearProductoConCompraInicial: vi.fn(async () => 6),
+    crearProductoConCompraInicial: vi.fn(async () => ({ productoId: 6, compraId: 7 })),
     registrarCompra: vi.fn(async () => undefined),
     actualizarProducto: vi.fn(async () => undefined)
   };
@@ -96,7 +97,7 @@ describe('Inventario rediseñado', () => {
     await component.guardarProducto();
     expect(base.agregarProducto).toHaveBeenCalledWith(
       'Nuevo', 60, 13700, 28000, 'hombre', '42%',
-      { tipoProducto: 'normal', sigueTarifa: true }
+      { tipoProducto: 'normal', sigueTarifa: true, descripcion: '' }
     );
 
     component.nombre = 'Particular';
@@ -105,7 +106,7 @@ describe('Inventario rediseñado', () => {
     await component.guardarProducto();
     expect(base.agregarProducto).toHaveBeenLastCalledWith(
       'Particular', 60, 13700, 30000, 'hombre', '42%',
-      { tipoProducto: 'normal', sigueTarifa: false }
+      { tipoProducto: 'normal', sigueTarifa: false, descripcion: '' }
     );
 
     component.nombre = 'Con stock';

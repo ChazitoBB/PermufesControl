@@ -3,6 +3,7 @@ import {
   TABLAS_RESPALDO_V1,
   TABLAS_RESPALDO_V2,
   TABLAS_RESPALDO_V3,
+  TABLAS_RESPALDO_V4,
   normalizarPayloadRespaldo,
   type RespaldoPayload
 } from './backup.types';
@@ -100,6 +101,10 @@ describe('auditoría contable y respaldos (ficticios)', () => {
       expect(norm.counts[t]).toBe(0);
     }
     for (const t of TABLAS_RESPALDO_V3) {
+      expect(norm.tables[t]).toEqual([]);
+      expect(norm.counts[t]).toBe(0);
+    }
+    for (const t of TABLAS_RESPALDO_V4) {
       expect(norm.tables[t]).toEqual([]);
       expect(norm.counts[t]).toBe(0);
     }

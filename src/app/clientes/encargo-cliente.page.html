@@ -10,15 +10,27 @@
 <ion-content [fullscreen]="true">
   <div class="contenedor inv-pagina">
     <div class="encabezado inv-encabezado encargo-cabeza">
-      <div>
-        <p class="subtitulo">Clientes</p>
-        <h1>Encargo</h1>
+      <div class="encargo-cabeza-texto">
+        <div class="encargo-meta-fila">
+          <p class="subtitulo">Clientes</p>
+          <label class="encargo-fecha" *ngIf="cliente">
+            <span>{{ formatoFecha(fecha) }}</span>
+            <input type="date" [(ngModel)]="fecha" name="fechaEncargo" aria-label="Fecha del encargo" />
+          </label>
+        </div>
+        <div class="encargo-titulo-fila">
+          <h1>Encargo</h1>
+          <button type="button" class="sexo-icono" *ngIf="cliente"
+            [class.hombre]="sexo === 'hombre'"
+            [class.mujer]="sexo === 'mujer'"
+            [class.cambiando]="pulsoSexo"
+            [attr.aria-label]="'Sexo ' + etiquetaSexo(sexo) + '. Toca para cambiar.'"
+            (click)="alternarSexoEncargo()">
+            <ion-icon name="person-outline" aria-hidden="true"></ion-icon>
+          </button>
+        </div>
         <p *ngIf="cliente">{{ cliente.nombre }}</p>
       </div>
-      <label class="encargo-fecha" *ngIf="cliente">
-        <span>{{ formatoFecha(fecha) }}</span>
-        <input type="date" [(ngModel)]="fecha" name="fechaEncargo" aria-label="Fecha del encargo" />
-      </label>
     </div>
 
     <p class="error" *ngIf="errorCarga">{{ errorCarga }}</p>
@@ -49,7 +61,7 @@
         <div>
           <label for="encargo-conc">Concentración</label>
           <input id="encargo-conc" name="concentracion" type="text" inputmode="decimal"
-            placeholder="30%" [(ngModel)]="concentracion" />
+            [placeholder]="concentradoBase" [(ngModel)]="concentracion" />
         </div>
       </div>
 

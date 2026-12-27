@@ -67,7 +67,9 @@ function payloadBase(): RespaldoPayload {
       promocion_codigos: [],
       promocion_canjes: [],
       ruleta_giros: [],
-      ajustes_precio: []
+      ajustes_precio: [],
+      ajustes_ruleta: [],
+      ruleta_oportunidades: []
     },
     counts: {
       clientes: 1,
@@ -81,7 +83,9 @@ function payloadBase(): RespaldoPayload {
       promocion_codigos: 0,
       promocion_canjes: 0,
       ruleta_giros: 0,
-      ajustes_precio: 0
+      ajustes_precio: 0,
+      ajustes_ruleta: 0,
+      ruleta_oportunidades: 0
     }
   };
 }

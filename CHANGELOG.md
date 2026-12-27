@@ -9,6 +9,32 @@ npm run version:sync
 
 `versionCode` de Android siempre debe subir cuando se instala una APK nueva sobre la anterior.
 
+El procedimiento para futuros lanzamientos está en `VERSIONING.md`.
+
+## 2.0.0 — 26 de diciembre de 2026
+
+Luxury Gold Edition. Primera versión estable importante.
+
+- Identidad visual Luxury Gold en inicio, clientes, ventas, inventario, encargos, ruleta y configuración.
+- Avatares de gatitos persistentes para cada cliente.
+- Conserva ventas, abonos, inventario FIFO, encargos, precios, ruleta, promociones, diezmo, indicadores y respaldos.
+- `versionName` 2.0.0 y `versionCode` 35, posteriores al último código de desarrollo 34.
+
+## 1.2.30 — 26 de diciembre de 2026
+
+- El historial de códigos de la ruleta muestra el gatito y el color de fondo de cada cliente.
+
+## 1.2.29 — 26 de diciembre de 2026
+
+- Las probabilidades y el historial de la ruleta se abren desde iconos junto al signo de pregunta.
+- Cada uno aparece en su propia ventana, con el fondo borroso.
+
+## 1.2.28 — 26 de diciembre de 2026
+
+- En Configuración se define cuántos perfumes necesita una venta para dar un giro de ruleta.
+- La primera compra de cada cliente siempre regala 1 giro. Después aplica esa cantidad.
+- La ruleta solo gira cuando hay un giro ganado por venta, o un giro autorizado desde SU.
+
 ## 1.2.27 — 23 de diciembre de 2026
 
 - La ruleta ya no bloquea a un cliente que todavía no ha girado en la sesión.

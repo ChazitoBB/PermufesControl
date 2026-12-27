@@ -7,12 +7,14 @@
 export const BACKUP_MAGIC = 'PERFUMESCONTROL_BACKUP';
 export const BACKUP_PAYLOAD_MAGIC = 'PERFUMESCONTROL_BACKUP_PAYLOAD';
 /**
+ * v4: agrega ajustes y oportunidades de ruleta.
  * v3: agrega ajustes_precio (costo y precio base).
  * v2: encargos, códigos, canjes y ruleta.
- * v1 y v2 siguen siendo restaurables. Si el respaldo no trae la fila de
+ * v1, v2 y v3 siguen siendo restaurables. Si el respaldo no trae la fila de
  * precios, la app siembra $137 / $280 sin recalcular ventas ni costos FIFO.
+ * Si no trae la regla de la ruleta, se usa el umbral inicial de 3 perfumes.
  */
-export const BACKUP_FORMAT_VERSION = 3;
+export const BACKUP_FORMAT_VERSION = 4;
 export const BACKUP_APP_ID = 'PerfumesControl';
 
 const PBKDF2_ITERATIONS = 310_000;

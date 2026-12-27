@@ -22,11 +22,11 @@ function conteosVacios(parcial: Partial<ConteosRespaldo> = {}): ConteosRespaldo 
 describe('backup-restore.util', () => {
   it('ordena borrado e inserción de forma compatible con FKs', () => {
     expect(ORDEN_BORRADO_RESTAURACION[0]).toBe('promocion_canjes');
-    expect(ORDEN_BORRADO_RESTAURACION.at(-2)).toBe('clientes');
-    expect(ORDEN_BORRADO_RESTAURACION.at(-1)).toBe('ajustes_precio');
+    expect(ORDEN_BORRADO_RESTAURACION.at(-3)).toBe('clientes');
+    expect(ORDEN_BORRADO_RESTAURACION.at(-1)).toBe('ajustes_ruleta');
     expect(ORDEN_INSERCION_RESTAURACION[0]).toBe('clientes');
-    expect(ORDEN_INSERCION_RESTAURACION.at(-2)).toBe('ruleta_giros');
-    expect(ORDEN_INSERCION_RESTAURACION.at(-1)).toBe('ajustes_precio');
+    expect(ORDEN_INSERCION_RESTAURACION.at(-3)).toBe('ruleta_oportunidades');
+    expect(ORDEN_INSERCION_RESTAURACION.at(-1)).toBe('ajustes_ruleta');
     expect(new Set(ORDEN_BORRADO_RESTAURACION)).toEqual(new Set(TABLAS_RESPALDO));
     expect(new Set(ORDEN_INSERCION_RESTAURACION)).toEqual(new Set(TABLAS_RESPALDO));
     expect(ORDEN_INSERCION_RESTAURACION.indexOf('abonos'))
@@ -41,6 +41,15 @@ describe('backup-restore.util', () => {
     });
     expect(sql).toContain('INSERT INTO clientes');
     expect(valores).toEqual([1, 'Ana', '']);
+
+    const conAvatar = construirInsertSql('clientes', {
+      id: 2,
+      nombre: 'Luis',
+      telefono: '',
+      avatar: 'gatito_03_gris.png'
+    });
+    expect(conAvatar.sql).toContain('avatar');
+    expect(conAvatar.valores).toEqual([2, 'Luis', '', 'gatito_03_gris.png']);
   });
 
   it('detecta desfases de conteos', () => {
@@ -63,7 +72,10 @@ describe('backup-restore.util', () => {
       encargos: [],
       promocion_codigos: [],
       promocion_canjes: [],
-      ruleta_giros: []
+      ruleta_giros: [],
+      ajustes_precio: [],
+      ajustes_ruleta: [],
+      ruleta_oportunidades: []
     } as unknown as TablasRespaldo;
     expect(maxIdDeTabla(tables.clientes)).toBe(1);
     expect(contarTablasDesdePayload(tables).ventas).toBe(1);

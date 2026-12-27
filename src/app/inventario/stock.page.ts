@@ -19,6 +19,10 @@ import {
 } from '../services/precios-base.util';
 import { etiquetaCategoria, type CategoriaProducto } from '../services/catalogo.constants';
 import { etiquetaTipoProducto } from '../services/productos-clave.util';
+import { esPerfumeSoloCatalogo } from '../services/concentracion-encargo.util';
+import { DeslizarPaginaDirective } from '../shared/deslizar-pagina.directive';
+import { PaginacionComponent } from '../shared/paginacion.component';
+import { PERFUMES_INVENTARIO_POR_PAGINA, paginaSegura, recortePagina } from '../shared/paginacion.util';
 import {
   RUTA_INVENTARIO,
   formatoMXN,
@@ -36,7 +40,8 @@ type FiltroGenero = '' | CategoriaProducto;
   styleUrls: ['../tab3/tab3.page.scss'],
   imports: [
     CommonModule, FormsModule, RouterLink,
-    IonHeader, IonToolbar, IonTitle, IonContent, IonButtons, IonBackButton, IonIcon
+    IonHeader, IonToolbar, IonTitle, IonContent, IonButtons, IonBackButton, IonIcon,
+    PaginacionComponent, DeslizarPaginaDirective
   ]
 })
 export class StockPage {
@@ -44,6 +49,8 @@ export class StockPage {
   existencias: ExistenciaProducto[] = [];
   filtroGenero: FiltroGenero = '';
   busqueda = '';
+  pagina = 1;
+  readonly porPagina = PERFUMES_INVENTARIO_POR_PAGINA;
   cargando = true;
   errorCarga = '';
   productoDetalle: Producto | null = null;
@@ -56,6 +63,7 @@ export class StockPage {
   precioEditar = '';
   tipoEditar: 'clasico' | 'arabe' = 'clasico';
   concentracionEditar = '';
+  descripcionEditar = '';
   guardandoEditar = false;
   errorEditar = '';
   unidadesReponer = 1;
@@ -94,14 +102,15 @@ export class StockPage {
   }
 
   async ionViewWillEnter(): Promise<void> {
+    this.pagina = 1;
     this.cargando = this.productos.length === 0;
     this.errorCarga = '';
     try {
       const productos = await this.database.listarProductos();
       const existencias = await this.database.listarExistencias();
-      this.productos = Array.isArray(productos) ? productos : [];
-      this.existencias = Array.isArray(existencias) ? existencias : [];
       this.ajustes = await this.database.obtenerAjustesPrecio();
+      this.productos = this.soloStock(Array.isArray(productos) ? productos : []);
+      this.existencias = Array.isArray(existencias) ? existencias : [];
       this.mensaje = '';
       if (this.productoDetalle) {
         const actual = this.productos.find(p => p.id === this.productoDetalle?.id) ?? null;
@@ -127,9 +136,31 @@ export class StockPage {
     const q = normalizarBusqueda(this.busqueda);
     return this.productos.filter(p => {
       if (this.filtroGenero && p.categoria !== this.filtroGenero) return false;
-      if (q && !normalizarBusqueda(p.nombre).includes(q)) return false;
+      if (q && !normalizarBusqueda(`${p.nombre} ${p.descripcion || ''}`).includes(q)) return false;
       return true;
     });
+  }
+
+  get paginaVista(): number {
+    return paginaSegura(this.pagina, this.productosVisibles.length, this.porPagina);
+  }
+
+  get productosPagina(): Producto[] {
+    return recortePagina(this.productosVisibles, this.paginaVista, this.porPagina);
+  }
+
+  irAPagina(pagina: number): void {
+    this.pagina = paginaSegura(pagina, this.productosVisibles.length, this.porPagina);
+  }
+
+  reiniciarPagina(): void {
+    this.pagina = 1;
+  }
+
+  private soloStock(productos: Producto[]): Producto[] {
+    return productos.filter(p =>
+      !esPerfumeSoloCatalogo(p.concentracion, this.ajustes.concentrado_base)
+    );
   }
 
   obtenerUnidades(productoId: number): number {
@@ -235,6 +266,7 @@ export class StockPage {
     this.precioEditar = (producto.precio_venta_centavos / 100).toFixed(2);
     this.tipoEditar = producto.condicion_especial === 'arabe' ? 'arabe' : 'clasico';
     this.concentracionEditar = producto.concentracion || '';
+    this.descripcionEditar = producto.descripcion || '';
     this.errorEditar = '';
     this.mensaje = '';
   }
@@ -283,11 +315,12 @@ export class StockPage {
         categoria: this.generoEditar,
         concentracion: especial ? this.concentracionEditar.trim() : producto.concentracion,
         tipoProducto: especial ? 'especial' : 'normal',
-        condicionEspecial: especial ? this.tipoEditar : ''
+        condicionEspecial: especial ? this.tipoEditar : '',
+        descripcion: this.descripcionEditar
       });
       const productos = await this.database.listarProductos();
       const existencias = await this.database.listarExistencias();
-      this.productos = Array.isArray(productos) ? productos : [];
+      this.productos = this.soloStock(Array.isArray(productos) ? productos : []);
       this.existencias = Array.isArray(existencias) ? existencias : [];
       this.productoEditar = null;
       this.mensaje = `Se actualizó ${nombre}.`;

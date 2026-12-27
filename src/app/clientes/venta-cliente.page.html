@@ -136,16 +136,16 @@
           <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
           <input id="buscar-venta" name="busqueda" type="search"
             placeholder="Buscar perfume"
-            [(ngModel)]="busqueda" autocomplete="off" />
+            [(ngModel)]="busqueda" (ngModelChange)="reiniciarPagina()" autocomplete="off" />
         </div>
 
         <div class="pc-chips inv-filtros" role="tablist" aria-label="Género">
           <button type="button" class="pc-chip" role="tab" [class.activo]="filtroGenero === ''"
-            (click)="filtroGenero = ''">Todos</button>
+            (click)="filtroGenero = ''; reiniciarPagina()">Todos</button>
           <button type="button" class="pc-chip" role="tab" [class.activo]="filtroGenero === 'hombre'"
-            (click)="filtroGenero = 'hombre'">Hombre</button>
+            (click)="filtroGenero = 'hombre'; reiniciarPagina()">Hombre</button>
           <button type="button" class="pc-chip" role="tab" [class.activo]="filtroGenero === 'mujer'"
-            (click)="filtroGenero = 'mujer'">Mujer</button>
+            (click)="filtroGenero = 'mujer'; reiniciarPagina()">Mujer</button>
         </div>
 
         <div class="vacio" *ngIf="productosVisibles.length === 0">
@@ -154,9 +154,13 @@
           <p>No hay perfumes con existencias para esta búsqueda.</p>
         </div>
 
-        <div class="inv-stock-lista inv-stock-rejilla" *ngIf="productosVisibles.length > 0">
+        <div class="inv-stock-lista inv-stock-rejilla" *ngIf="productosVisibles.length > 0"
+          appDeslizarPagina
+          [pagina]="paginaVista"
+          [total]="productosVisibles.length"
+          (paginaChange)="irAPagina($event)">
           <button type="button" class="inv-stock-card venta-stock-card"
-            *ngFor="let producto of productosVisibles"
+            *ngFor="let producto of productosPagina"
             [class.mujer]="producto.categoria === 'mujer'"
             [class.hombre]="producto.categoria === 'hombre'"
             [class.elegido]="enCarrito(producto.id) > 0"
@@ -173,6 +177,11 @@
             <span class="venta-elegido" *ngIf="enCarrito(producto.id) > 0">{{ enCarrito(producto.id) }} en la venta</span>
           </button>
         </div>
+        <app-paginacion
+          [pagina]="paginaVista"
+          [total]="productosVisibles.length"
+          (paginaChange)="irAPagina($event)">
+        </app-paginacion>
 
         <div class="venta-continuar" *ngIf="carrito.length > 0">
           <p>{{ piezasSeleccionadas }} {{ piezasSeleccionadas === 1 ? 'pieza' : 'piezas' }} · {{ formatoMXN(subtotalCentavos) }}</p>
@@ -228,6 +237,19 @@
           Quitar de la venta
         </button>
       </div>
+    </div>
+  </div>
+
+  <div class="pc-overlay" *ngIf="giroGanado"
+    animate.enter="pc-overlay-entra" animate.leave="pc-overlay-sale">
+    <div class="pc-modal" role="dialog" aria-modal="true" aria-labelledby="venta-giro-titulo"
+      (click)="$event.stopPropagation()">
+      <p class="pc-kicker">Ruleta</p>
+      <h2 id="venta-giro-titulo">{{ cliente?.nombre }} ganó 1 giro</h2>
+      <p class="ayuda">{{ textoGiroGanado }}</p>
+      <p class="ayuda" *ngIf="motivoGiro">{{ etiquetaMotivoGiro(motivoGiro) }}</p>
+      <button type="button" class="principal" (click)="abrirRuletaGanada()">Girar ahora</button>
+      <button type="button" class="btn-cancelar" (click)="cerrarGiroGanado()">Después</button>
     </div>
   </div>
 </ion-content>

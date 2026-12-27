@@ -23,53 +23,6 @@
       <p>Cargando clientes...</p>
     </div>
 
-    <form
-      class="formulario"
-      *ngIf="mostrarFormulario"
-      animate.enter="pc-panel-entra" animate.leave="pc-panel-sale"
-      (ngSubmit)="guardarCliente()">
-
-      <h2>Registrar cliente</h2>
-
-      <label for="nombre">Nombre completo</label>
-      <input
-        id="nombre"
-        name="nombre"
-        type="text"
-        placeholder="Ej. María González"
-        [(ngModel)]="nombre"
-        maxlength="100"
-        required />
-
-      <label for="telefono">Teléfono (opcional)</label>
-      <input
-        id="telefono"
-        name="telefono"
-        type="tel"
-        placeholder="Ej. 7711234567"
-        [(ngModel)]="telefono"
-        maxlength="20" />
-
-      <p class="error" *ngIf="error">
-        {{ error }}
-      </p>
-
-      <button
-        type="submit"
-        class="btn-principal"
-        [disabled]="!nombre.trim() || guardando || cargando || !!errorCarga">
-        <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
-        {{ guardando ? 'Guardando...' : 'Guardar cliente' }}
-      </button>
-
-      <button
-        type="button"
-        class="btn-cancelar"
-        (click)="cancelarFormulario()">
-        Cancelar
-      </button>
-    </form>
-
     <div class="clientes-barra" *ngIf="!errorCarga">
       <div class="buscador">
         <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
@@ -83,8 +36,7 @@
       <button
         class="btn-principal btn-nuevo-cliente"
         type="button"
-        *ngIf="!mostrarFormulario && clientes.length > 0"
-        animate.enter="pc-panel-entra" animate.leave="pc-panel-sale"
+        *ngIf="clientes.length > 0"
         [disabled]="cargando || !!errorCarga"
         aria-label="Nuevo cliente"
         (click)="abrirFormulario()">
@@ -103,7 +55,7 @@
       <ion-icon name="people-outline" aria-hidden="true"></ion-icon>
       <h3>Aún no tienes clientes</h3>
       <p>Registra el primero para llevar sus cuentas.</p>
-      <button type="button" class="btn-principal" *ngIf="!mostrarFormulario"
+      <button type="button" class="btn-principal"
         (click)="abrirFormulario()">
         <ion-icon name="add-outline" aria-hidden="true"></ion-icon>
         Nuevo cliente
@@ -125,11 +77,19 @@
         class="cliente-card"
         *ngFor="let cliente of clientesFiltrados"
         [style.--cliente-tono]="tonoDe(cliente.id)"
+        [class.hombre]="sexoDe(cliente) === 'hombre'"
+        [class.mujer]="sexoDe(cliente) === 'mujer'"
         [attr.aria-label]="'Ver ' + cliente.nombre"
         (click)="abrirCliente(cliente)">
 
-        <div class="avatar" aria-hidden="true">
-          {{ cliente.nombre.charAt(0).toUpperCase() }}
+        <div class="avatar-caja" aria-hidden="true">
+          <div class="avatar">
+            <img [src]="rutaAvatar(cliente.avatar)" alt="" decoding="async">
+          </div>
+          <span class="cliente-sexo-marca" [class.hombre]="sexoDe(cliente) === 'hombre'"
+            [class.mujer]="sexoDe(cliente) === 'mujer'">
+            <ion-icon name="person-outline"></ion-icon>
+          </span>
         </div>
 
         <div class="cliente-info">
@@ -144,6 +104,79 @@
       </button>
     </div>
 
+    <div class="pc-overlay ficha" *ngIf="mostrarFormulario"
+      animate.enter="pc-overlay-entra" animate.leave="pc-overlay-sale"
+      (click)="cancelarFormulario()">
+      <form class="pc-modal ficha ficha-cliente formulario-cliente-modal" role="dialog"
+        aria-modal="true" aria-label="Registrar cliente"
+        (click)="$event.stopPropagation()"
+        (ngSubmit)="guardarCliente()">
+        <div class="ficha-cabeza registro-cabeza">
+          <div>
+            <p class="subtitulo">Clientes</p>
+            <div class="registro-titulo-fila">
+              <h2>Registrar cliente</h2>
+              <div class="registro-cabeza-acciones">
+                <button type="button" class="sexo-icono"
+                  [class.hombre]="sexo === 'hombre'"
+                  [class.mujer]="sexo === 'mujer'"
+                  [class.cambiando]="pulsoSexo"
+                  [attr.aria-label]="'Sexo ' + etiquetaSexo(sexo) + '. Toca para cambiar.'"
+                  (click)="alternarSexoRegistro()">
+                  <ion-icon name="person-outline" aria-hidden="true"></ion-icon>
+                </button>
+                <button type="button" class="ficha-cerrar" (click)="cancelarFormulario()"
+                  [disabled]="guardando" aria-label="Cerrar">
+                  <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ficha-cuerpo">
+          <label for="nombre">Nombre completo</label>
+          <input
+            id="nombre"
+            name="nombre"
+            type="text"
+            placeholder="Ej. María González"
+            [(ngModel)]="nombre"
+            maxlength="100"
+            required />
+
+          <label for="telefono">Teléfono (opcional)</label>
+          <input
+            id="telefono"
+            name="telefono"
+            type="tel"
+            placeholder="Ej. 7711234567"
+            [(ngModel)]="telefono"
+            maxlength="20" />
+
+          <p class="error" *ngIf="error">
+            {{ error }}
+          </p>
+
+          <button
+            type="submit"
+            class="btn-principal"
+            [disabled]="!nombre.trim() || guardando || cargando || !!errorCarga">
+            <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+            {{ guardando ? 'Guardando...' : 'Guardar cliente' }}
+          </button>
+
+          <button
+            type="button"
+            class="btn-cancelar"
+            [disabled]="guardando"
+            (click)="cancelarFormulario()">
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </div>
+
     <div class="pc-overlay ficha" *ngIf="clienteDetalle as cliente"
       animate.enter="pc-overlay-entra" animate.leave="pc-overlay-sale"
       (click)="cerrarCliente()">
@@ -156,8 +189,14 @@
             <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
           </button>
           <div class="cliente-ficha-cabeza">
-            <div class="avatar" aria-hidden="true">
-              {{ cliente.nombre.charAt(0).toUpperCase() }}
+            <div class="avatar-caja" aria-hidden="true">
+              <div class="avatar">
+                <img [src]="rutaAvatar(cliente.avatar)" alt="" decoding="async">
+              </div>
+              <span class="cliente-sexo-marca" [class.hombre]="sexoDe(cliente) === 'hombre'"
+                [class.mujer]="sexoDe(cliente) === 'mujer'">
+                <ion-icon name="person-outline"></ion-icon>
+              </span>
             </div>
             <div>
               <p class="subtitulo">Cliente</p>
@@ -168,29 +207,101 @@
 
         <div class="ficha-cuerpo">
           <div class="ficha-meta">
-            <span>{{ cliente.telefono || 'Sin teléfono' }}</span>
-            <span [class.saldo-pendiente]="saldoDe(cliente.id) > 0"
-                  [class.cuenta-liquidada]="saldoDe(cliente.id) <= 0">
-              {{ textoSaldo(cliente.id) }}
-            </span>
+            <span>{{ cliente.telefono || 'Sin teléfono' }} · {{ etiquetaSexo(sexoDe(cliente)) }}</span>
+            <div class="ficha-meta-acciones">
+              <span [class.saldo-pendiente]="saldoDe(cliente.id) > 0"
+                    [class.cuenta-liquidada]="saldoDe(cliente.id) <= 0">
+                {{ textoSaldo(cliente.id) }}
+              </span>
+              <button
+                type="button"
+                class="ficha-editar-btn"
+                *ngIf="!editandoCliente"
+                [disabled]="guardandoEdicion || cargando || !!errorCarga"
+                aria-label="Editar cliente"
+                (click)="abrirEdicionCliente(cliente)">
+                <ion-icon name="create-outline" aria-hidden="true"></ion-icon>
+              </button>
+            </div>
           </div>
 
-          <button type="button" class="btn-principal" (click)="registrarVenta(cliente)">
-            <ion-icon name="cart-outline" aria-hidden="true"></ion-icon>
-            Registrar venta
-          </button>
-          <button type="button" class="secundario" (click)="registrarAbono(cliente)">
-            <ion-icon name="wallet-outline" aria-hidden="true"></ion-icon>
-            Registrar abono
-          </button>
-          <button type="button" class="secundario" (click)="registrarEncargo(cliente)">
-            <ion-icon name="bag-handle-outline" aria-hidden="true"></ion-icon>
-            Registrar encargo
-          </button>
-          <button type="button" class="secundario" (click)="verHistorial(cliente)">
-            <ion-icon name="time-outline" aria-hidden="true"></ion-icon>
-            Historial
-          </button>
+          <form
+            class="ficha-editar"
+            *ngIf="editandoCliente"
+            (ngSubmit)="guardarEdicionCliente()">
+            <p class="ayuda">Corrige el nombre, el teléfono o el sexo si hubo un error al registrarlo.</p>
+
+            <label for="editar-cliente-nombre">Nombre completo</label>
+            <input
+              id="editar-cliente-nombre"
+              name="nombreEditar"
+              type="text"
+              placeholder="Ej. María González"
+              [(ngModel)]="nombreEditar"
+              maxlength="100"
+              required />
+
+            <button type="button" class="inv-switch inv-switch-compacto sexo-switch sexo-switch-bloque"
+              [class.hombre]="sexoEditar === 'hombre'"
+              [class.mujer]="sexoEditar === 'mujer'"
+              [class.cambiando]="pulsoSexoEditar"
+              [attr.aria-label]="'Sexo ' + etiquetaSexo(sexoEditar) + '. Toca para cambiar.'"
+              (click)="alternarSexoEdicion()">
+              <ion-icon name="person-outline" aria-hidden="true"></ion-icon>
+              <span>
+                <small>Sexo</small>
+                <strong>{{ etiquetaSexo(sexoEditar) }}</strong>
+              </span>
+            </button>
+
+            <label for="editar-cliente-telefono">Teléfono (opcional)</label>
+            <input
+              id="editar-cliente-telefono"
+              name="telefonoEditar"
+              type="tel"
+              placeholder="Ej. 7711234567"
+              [(ngModel)]="telefonoEditar"
+              maxlength="20" />
+
+            <p class="error" *ngIf="errorEdicion">
+              {{ errorEdicion }}
+            </p>
+
+            <button
+              type="submit"
+              class="btn-principal"
+              [disabled]="!nombreEditar.trim() || guardandoEdicion || cargando || !!errorCarga">
+              <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+              {{ guardandoEdicion ? 'Guardando...' : 'Guardar cambios' }}
+            </button>
+
+            <button
+              type="button"
+              class="btn-cancelar"
+              [disabled]="guardandoEdicion"
+              (click)="cancelarEdicionCliente()">
+              Cancelar
+            </button>
+          </form>
+
+          <ng-container *ngIf="!editandoCliente">
+            <button type="button" class="btn-principal" (click)="registrarVenta(cliente)">
+              <ion-icon name="cart-outline" aria-hidden="true"></ion-icon>
+              Registrar venta
+            </button>
+            <button type="button" class="secundario" (click)="registrarAbono(cliente)">
+              <ion-icon name="wallet-outline" aria-hidden="true"></ion-icon>
+              Registrar abono
+            </button>
+            <button type="button" class="secundario" (click)="registrarEncargo(cliente)">
+              <ion-icon name="bag-handle-outline" aria-hidden="true"></ion-icon>
+              Registrar encargo
+            </button>
+            <button type="button" class="secundario" (click)="verHistorial(cliente)">
+              <ion-icon name="time-outline" aria-hidden="true"></ion-icon>
+              Historial
+            </button>
+          </ng-container>
         </div>
       </div>
     </div>

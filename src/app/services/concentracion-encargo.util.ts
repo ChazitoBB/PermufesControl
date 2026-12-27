@@ -25,3 +25,35 @@ export function presentarConcentracionEncargo(guardado: string | null | undefine
   }
   return canonizarPorcentajeConcentracion(texto) ?? texto;
 }
+
+/** Concentración comparable: vacía equivale a la tarifa por defecto. */
+export function concentracionEfectiva(
+  guardado: string | null | undefined,
+  concentradoBase: string
+): string {
+  const base = (concentradoBase || '42%').trim() || '42%';
+  const texto = (guardado ?? '').trim();
+  if (!texto) {
+    return canonizarPorcentajeConcentracion(base) ?? base;
+  }
+  return canonizarPorcentajeConcentracion(texto) ?? texto;
+}
+
+export function esConcentracionEstandar(
+  concentracion: string | null | undefined,
+  concentradoBase: string
+): boolean {
+  const efectiva = concentracionEfectiva(concentracion, concentradoBase)
+    .toLocaleLowerCase('es-MX');
+  const base = concentracionEfectiva(concentradoBase, concentradoBase)
+    .toLocaleLowerCase('es-MX');
+  return efectiva === base;
+}
+
+/** Encargos con concentración distinta viven solo en catálogo, no en stock. */
+export function esPerfumeSoloCatalogo(
+  concentracion: string | null | undefined,
+  concentradoBase: string
+): boolean {
+  return !esConcentracionEstandar(concentracion, concentradoBase);
+}

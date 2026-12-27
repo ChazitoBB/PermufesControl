@@ -1,7 +1,7 @@
 import { Component, ChangeDetectorRef, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   IonBackButton, IonButtons, IonContent, IonHeader, IonIcon, IonTitle, IonToolbar,
   NavController
@@ -22,7 +22,15 @@ import {
   esTipoPremio,
   codigoPuedeCanjearse
 } from '../services/promociones.util';
+import {
+  etiquetaMotivoGiro,
+  type MotivoGiroRuleta
+} from '../services/ruleta-elegibilidad.util';
 import { formatoMXN, hoyLocal, normalizarBusqueda } from '../inventario/inventario.util';
+import { esPerfumeSoloCatalogo } from '../services/concentracion-encargo.util';
+import { DeslizarPaginaDirective } from '../shared/deslizar-pagina.directive';
+import { PaginacionComponent } from '../shared/paginacion.component';
+import { paginaSegura, recortePagina } from '../shared/paginacion.util';
 
 type FiltroGenero = '' | CategoriaProducto;
 interface LineaVenta {
@@ -40,7 +48,8 @@ interface LineaVenta {
   styleUrls: ['../tab3/tab3.page.scss'],
   imports: [
     CommonModule, FormsModule,
-    IonHeader, IonToolbar, IonTitle, IonContent, IonButtons, IonBackButton, IonIcon
+    IonHeader, IonToolbar, IonTitle, IonContent, IonButtons, IonBackButton, IonIcon,
+    PaginacionComponent, DeslizarPaginaDirective
   ]
 })
 export class VentaClientePage {
@@ -48,11 +57,13 @@ export class VentaClientePage {
   saldoCentavos = 0;
   productos: Producto[] = [];
   existencias: ExistenciaProducto[] = [];
+  concentradoBase = '42%';
   carrito: LineaVenta[] = [];
   codigos: CodigoPremio[] = [];
 
   filtroGenero: FiltroGenero = '';
   busqueda = '';
+  pagina = 1;
   pagoInicial = '0';
   pagoTocado = false;
   codigoPremio = '';
@@ -69,6 +80,9 @@ export class VentaClientePage {
   errorCarga = '';
   error = '';
   mensaje = '';
+  giroGanado = false;
+  motivoGiro: MotivoGiroRuleta | null = null;
+  etiquetaMotivoGiro = etiquetaMotivoGiro;
 
   formatoMXN = formatoMXN;
   rutaClientes = '/tabs/tab2';
@@ -78,7 +92,8 @@ export class VentaClientePage {
     private database: DatabaseService,
     private cdr: ChangeDetectorRef,
     private route: ActivatedRoute,
-    private navCtrl: NavController
+    private navCtrl: NavController,
+    private router: Router
   ) {
     addIcons({ chevronDownOutline, chevronUpOutline });
   }
@@ -95,18 +110,25 @@ export class VentaClientePage {
     this.pulsoTotales = 0;
     this.marcasPulso = [0];
     this.catalogoAbierto = false;
+    this.pagina = 1;
     this.descuentoAbierto = false;
+    this.giroGanado = false;
+    this.motivoGiro = null;
     try {
       const clienteId = Number(this.route.snapshot.paramMap.get('clienteId'));
-      const [clientes, productos, existencias, saldos, codigos] = await Promise.all([
+      const [clientes, productos, existencias, saldos, codigos, ajustes] = await Promise.all([
         this.database.listarClientes(),
         this.database.listarProductos(),
         this.database.listarExistencias(),
         this.database.listarSaldosClientes(),
-        this.database.listarCodigosPremio()
+        this.database.listarCodigosPremio(),
+        this.database.obtenerAjustesPrecio()
       ]);
       this.cliente = clientes.find(c => c.id === clienteId) ?? null;
-      this.productos = Array.isArray(productos) ? productos : [];
+      this.concentradoBase = ajustes.concentrado_base || '42%';
+      this.productos = (Array.isArray(productos) ? productos : []).filter(
+        p => !esPerfumeSoloCatalogo(p.concentracion, this.concentradoBase)
+      );
       this.existencias = Array.isArray(existencias) ? existencias : [];
       this.codigos = Array.isArray(codigos) ? codigos : [];
       this.saldoCentavos = this.saldoDe(saldos, clienteId);
@@ -152,6 +174,22 @@ export class VentaClientePage {
       if (q && !normalizarBusqueda(p.nombre).includes(q)) return false;
       return true;
     });
+  }
+
+  get paginaVista(): number {
+    return paginaSegura(this.pagina, this.productosVisibles.length);
+  }
+
+  get productosPagina(): Producto[] {
+    return recortePagina(this.productosVisibles, this.paginaVista);
+  }
+
+  irAPagina(pagina: number): void {
+    this.pagina = paginaSegura(pagina, this.productosVisibles.length);
+  }
+
+  reiniciarPagina(): void {
+    this.pagina = 1;
   }
 
   get subtotalCentavos(): number {
@@ -254,6 +292,7 @@ export class VentaClientePage {
     if (this.guardando) return;
     this.busqueda = '';
     this.filtroGenero = '';
+    this.pagina = 1;
     this.catalogoAbierto = true;
   }
 
@@ -368,7 +407,7 @@ export class VentaClientePage {
 
     this.guardando = true;
     try {
-      await this.database.registrarVentaMultiple({
+      const resultado = await this.database.registrarVentaMultiple({
         clienteId: this.cliente.id,
         lineas: this.carrito.map(linea => ({
           productoId: linea.productoId,
@@ -379,6 +418,13 @@ export class VentaClientePage {
         fecha: hoyLocal(),
         codigoPremio: this.codigoPremio.trim() || null
       });
+      if (resultado.giroOtorgado) {
+        this.giroGanado = true;
+        this.motivoGiro = resultado.motivoGiro;
+        this.guardando = false;
+        this.cdr.markForCheck();
+        return;
+      }
       await this.navCtrl.navigateBack(this.rutaClientes);
     } catch (error) {
       console.error('Error al confirmar la venta:', error);
@@ -387,5 +433,22 @@ export class VentaClientePage {
       this.guardando = false;
       this.cdr.markForCheck();
     }
+  }
+
+  get textoGiroGanado(): string {
+    if (this.motivoGiro === 'primera_compra') {
+      return 'Es su primera compra, así que se le regala 1 giro.';
+    }
+    return 'Esta venta alcanza los perfumes necesarios para un giro.';
+  }
+
+  async abrirRuletaGanada(): Promise<void> {
+    this.giroGanado = false;
+    await this.router.navigateByUrl('/tabs/tab4');
+  }
+
+  async cerrarGiroGanado(): Promise<void> {
+    this.giroGanado = false;
+    await this.navCtrl.navigateBack(this.rutaClientes);
   }
 }

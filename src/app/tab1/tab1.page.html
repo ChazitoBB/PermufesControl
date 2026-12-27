@@ -1,4 +1,4 @@
-<ion-header class="inicio-header" [translucent]="true">
+<ion-header class="inicio-header ion-no-border" [translucent]="true">
   <ion-toolbar class="inicio-toolbar">
     <ion-buttons slot="start">
       <button type="button" class="menu-boton" (click)="abrirMenu()" aria-label="Abrir menú">
@@ -7,15 +7,13 @@
     </ion-buttons>
     <ion-title>PerfumesControl</ion-title>
   </ion-toolbar>
-  <svg class="inicio-curva" viewBox="0 0 260 78" aria-hidden="true" focusable="false">
-    <path d="M8 54 C 70 58, 96 18, 148 22 S 214 48, 256 8" fill="none" stroke="#f1d49b" stroke-width="1.8" stroke-linecap="round"/>
-  </svg>
 </ion-header>
 
 <ion-content class="inicio-content" [fullscreen]="true">
   <div class="contenedor inicio-pagina">
 
     <div class="inicio-hero">
+      <img class="pc-onda-encabezado" src="assets/branding/luxury-gold/onda_encabezado_luxury.png" alt="" aria-hidden="true" />
       <p class="subtitulo">Mi negocio</p>
       <h1>Resumen general</h1>
       <p>Ventas, cobros e inventario</p>
@@ -218,6 +216,15 @@
         <span>
           <strong>Precios base</strong>
           <small>Costo, precio y concentrado</small>
+        </span>
+      </a>
+      <a class="menu-lateral-item" routerLink="/ajustes" (click)="cerrarMenu()">
+        <span class="menu-lateral-icono" aria-hidden="true">
+          <ion-icon name="settings-outline"></ion-icon>
+        </span>
+        <span>
+          <strong>Configuración</strong>
+          <small>Reglas de la ruleta</small>
         </span>
       </a>
       <a class="menu-lateral-item" routerLink="/configuracion" (click)="cerrarMenu()">

@@ -5,8 +5,24 @@ import {
   IonContent, IonHeader, IonIcon, IonTitle, IonToolbar
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { chevronDownOutline, chevronUpOutline, closeOutline, helpCircleOutline } from 'ionicons/icons';
-import { Cliente, CodigoPremio, DatabaseService, EstadoCodigoPremio } from '../services/database.service';
+import {
+  closeOutline,
+  helpCircleOutline,
+  locateOutline,
+  statsChartOutline,
+  timeOutline
+} from 'ionicons/icons';
+import {
+  Cliente,
+  CodigoPremio,
+  DatabaseService,
+  EstadoCodigoPremio,
+  OportunidadRuleta
+} from '../services/database.service';
+import {
+  PERFUMES_PARA_GIRO_DEFAULT,
+  etiquetaMotivoGiro
+} from '../services/ruleta-elegibilidad.util';
 import {
   PREMIOS_RULETA_DEFAULT,
   PROBABILIDAD_ESCALA,
@@ -20,6 +36,7 @@ import {
   consumirGiroAutorizado
 } from '../services/ruleta-giro.util';
 import { girosPruebaIlimitadosActivos } from '../services/ruleta-prueba.util';
+import { rutaAvatarGatito, tonoCliente } from '../services/cliente-avatar.util';
 
 @Component({
   selector: 'app-ruleta',
@@ -34,8 +51,12 @@ import { girosPruebaIlimitadosActivos } from '../services/ruleta-prueba.util';
 export class RuletaPage {
   clientes: Cliente[] = [];
   codigos: CodigoPremio[] = [];
-  ganadores: { clienteId: number; cliente: string; codigos: CodigoPremio[] }[] = [];
+  ganadores: { clienteId: number; cliente: string; avatar: string; codigos: CodigoPremio[] }[] = [];
+  oportunidades: OportunidadRuleta[] = [];
+  oportunidadId: number | null = null;
   clienteId: number | null = null;
+  perfumesParaGiro = PERFUMES_PARA_GIRO_DEFAULT;
+  etiquetaMotivoGiro = etiquetaMotivoGiro;
 
   premios = PREMIOS_RULETA_DEFAULT;
   sectores = sectoresAngularesRuleta();
@@ -56,18 +77,24 @@ export class RuletaPage {
   error = '';
   mensaje = '';
   listo = false;
-  /** Evita repetir el giro del mismo cliente al recargar la sesión. */
-  private readonly claveGirosSesion = 'pc_ruleta_giros_cliente';
+  get giroProduccion(): boolean {
+    return this.oportunidadId != null && !this.giroDemostracion && !this.girosPruebaActivos;
+  }
 
   constructor(
     private database: DatabaseService,
     private cdr: ChangeDetectorRef
   ) {
-    addIcons({ helpCircleOutline, chevronDownOutline, chevronUpOutline, closeOutline });
+    addIcons({ helpCircleOutline, statsChartOutline, timeOutline, closeOutline, locateOutline });
   }
 
   alternarAyuda(): void {
     this.ayudaAbierta = !this.ayudaAbierta;
+    if (this.ayudaAbierta) {
+      this.probsAbiertas = false;
+      this.historialAbierto = false;
+      this.clienteHistorialId = null;
+    }
     this.cdr.markForCheck();
   }
 
@@ -79,16 +106,39 @@ export class RuletaPage {
 
   alternarProbabilidades(): void {
     this.probsAbiertas = !this.probsAbiertas;
+    if (this.probsAbiertas) {
+      this.ayudaAbierta = false;
+      this.historialAbierto = false;
+      this.clienteHistorialId = null;
+    }
+    this.cdr.markForCheck();
+  }
+
+  cerrarProbabilidades(): void {
+    if (!this.probsAbiertas) return;
+    this.probsAbiertas = false;
     this.cdr.markForCheck();
   }
 
   alternarHistorial(): void {
     this.historialAbierto = !this.historialAbierto;
-    if (!this.historialAbierto) this.clienteHistorialId = null;
+    if (this.historialAbierto) {
+      this.ayudaAbierta = false;
+      this.probsAbiertas = false;
+    } else {
+      this.clienteHistorialId = null;
+    }
     this.cdr.markForCheck();
   }
 
-  get ganadorHistorial(): { clienteId: number; cliente: string; codigos: CodigoPremio[] } | null {
+  cerrarHistorial(): void {
+    if (!this.historialAbierto) return;
+    this.historialAbierto = false;
+    this.clienteHistorialId = null;
+    this.cdr.markForCheck();
+  }
+
+  get ganadorHistorial(): { clienteId: number; cliente: string; avatar: string; codigos: CodigoPremio[] } | null {
     if (this.clienteHistorialId == null) return null;
     return this.ganadores.find(g => g.clienteId === this.clienteHistorialId) ?? null;
   }
@@ -97,15 +147,25 @@ export class RuletaPage {
     return ganador.clienteId;
   }
 
+  tonoDe(clienteId: number): number {
+    return tonoCliente(clienteId);
+  }
+
+  rutaAvatar(avatar: string): string {
+    return rutaAvatarGatito(avatar);
+  }
+
   private agruparGanadores(): void {
-    const mapa = new Map<number, { clienteId: number; cliente: string; codigos: CodigoPremio[] }>();
+    const mapa = new Map<number, { clienteId: number; cliente: string; avatar: string; codigos: CodigoPremio[] }>();
     for (const codigo of this.codigos) {
       const actual = mapa.get(codigo.cliente_id);
       if (actual) actual.codigos.push(codigo);
       else {
+        const cliente = this.clientes.find(c => c.id === codigo.cliente_id);
         mapa.set(codigo.cliente_id, {
           clienteId: codigo.cliente_id,
           cliente: codigo.cliente,
+          avatar: cliente?.avatar ?? '',
           codigos: [codigo]
         });
       }
@@ -165,20 +225,50 @@ export class RuletaPage {
 
   async ionViewWillEnter(): Promise<void> {
     this.girosPruebaActivos = girosPruebaIlimitadosActivos();
+    this.ayudaAbierta = false;
+    this.probsAbiertas = false;
+    this.historialAbierto = false;
+    this.clienteHistorialId = null;
     this.clientes = await this.database.listarClientes();
     this.codigos = await this.database.listarCodigosPremio();
+    this.oportunidades = await this.database.listarOportunidadesRuletaPendientes();
+    const ajustes = await this.database.obtenerAjustesRuleta();
+    this.perfumesParaGiro = ajustes.perfumes_para_giro;
     this.agruparGanadores();
     sessionStorage.removeItem('pc_ruleta_giro_sesion');
     const autorizado = clienteGiroAutorizado();
     this.giroDemostracion = autorizado != null && this.clientes.some(c => c.id === autorizado);
     if (this.giroDemostracion) {
       this.clienteId = autorizado;
+      this.oportunidadId = null;
       this.girosPruebaActivos = false;
     } else if (autorizado != null) {
       consumirGiroAutorizado();
+      this.seleccionarOportunidadInicial();
+    } else {
+      this.seleccionarOportunidadInicial();
     }
     this.listo = true;
     this.cdr.markForCheck();
+  }
+
+  elegirOportunidad(oportunidad: OportunidadRuleta): void {
+    if (this.girando || this.giroDemostracion || this.girosPruebaActivos) return;
+    this.oportunidadId = oportunidad.id;
+    this.clienteId = oportunidad.cliente_id;
+    this.error = '';
+    this.cdr.markForCheck();
+  }
+
+  private seleccionarOportunidadInicial(): void {
+    if (this.girosPruebaActivos || this.giroDemostracion) {
+      this.oportunidadId = null;
+      return;
+    }
+    const actual = this.oportunidades.find(o => o.id === this.oportunidadId);
+    const elegida = actual ?? this.oportunidades[0] ?? null;
+    this.oportunidadId = elegida?.id ?? null;
+    this.clienteId = elegida?.cliente_id ?? null;
   }
 
   etiquetaCorta(premio: PremioConfig): string {
@@ -195,10 +285,13 @@ export class RuletaPage {
   }
 
   colorPremio(indice: number): string {
-    const total = Math.max(this.premios.length, 1);
-    const tono = Math.round((indice * 360) / total + 208) % 360;
-    const luz = [37, 45, 31][indice % 3]!;
-    return `hsl(${tono} 32% ${luz}%)`;
+    const paleta = [
+      '#2f78c4', '#2457b4', '#3b3d9c', '#5c3498', '#7d318c',
+      '#a33684', '#b84474', '#c64b58', '#7a4634', '#b54c4e',
+      '#c6a24c', '#8b8c36', '#4f8d34', '#3d9a4c', '#2f917c',
+      '#2c8f6c', '#2aa3aa'
+    ];
+    return paleta[indice % paleta.length]!;
   }
 
   fondoRuleta(): string {
@@ -240,15 +333,16 @@ export class RuletaPage {
     this.giroDemostracion = autorizado != null && this.clientes.some(c => c.id === autorizado);
     if (this.giroDemostracion) {
       this.clienteId = autorizado;
+      this.oportunidadId = null;
       this.girosPruebaActivos = false;
     }
-    if (!this.girosPruebaActivos && this.clienteId == null) {
-      this.error = 'Selecciona un cliente de prueba.';
-      return;
-    }
-    if (!this.giroDemostracion && !this.girosPruebaActivos && this.clienteYaGiroEnSesion(this.clienteId)) {
-      this.error = 'Este cliente ya giró en esta sesión. Elige otro cliente para girar.';
-      return;
+    if (!this.giroDemostracion && !this.girosPruebaActivos) {
+      this.oportunidades = await this.database.listarOportunidadesRuletaPendientes();
+      this.seleccionarOportunidadInicial();
+      if (this.oportunidadId == null || this.clienteId == null) {
+        this.error = 'No hay un giro pendiente. El giro se gana con una venta.';
+        return;
+      }
     }
 
     this.girando = true;
@@ -284,14 +378,16 @@ export class RuletaPage {
         etiqueta: premio.etiqueta,
         porcentaje: premio.porcentaje
       });
-      const giroId = await this.database.registrarGiroRuleta({
+      await this.database.registrarGiroRuleta({
         clienteId: this.clienteId,
         tipoPremio: premio.tipo,
         etiqueta: premio.etiqueta,
         codigoId: codigo.id,
         ticket
       });
-      this.marcarGiroSesion(this.clienteId!);
+      if (!this.giroDemostracion && this.oportunidadId != null) {
+        await this.database.consumirOportunidadRuleta(this.oportunidadId);
+      }
       this.premioPrueba = null;
       this.ultimoPremio = premio;
       this.ultimoCodigo = codigo;
@@ -301,6 +397,8 @@ export class RuletaPage {
         this.giroDemostracion = false;
       }
       this.codigos = await this.database.listarCodigosPremio();
+      this.oportunidades = await this.database.listarOportunidadesRuletaPendientes();
+      this.seleccionarOportunidadInicial();
       this.agruparGanadores();
       this.mensaje =
         `Premio: ${premio.etiqueta}. Código ${codigo.codigo} (sin vencimiento).`;
@@ -310,26 +408,6 @@ export class RuletaPage {
       this.girando = false;
       this.cdr.markForCheck();
     }
-  }
-
-  private clientesConGiroSesion(): number[] {
-    try {
-      const guardado = JSON.parse(sessionStorage.getItem(this.claveGirosSesion) || '[]');
-      if (!Array.isArray(guardado)) return [];
-      return guardado.filter((id): id is number => Number.isSafeInteger(id) && id > 0);
-    } catch {
-      return [];
-    }
-  }
-
-  private clienteYaGiroEnSesion(clienteId: number | null): boolean {
-    return clienteId != null && this.clientesConGiroSesion().includes(clienteId);
-  }
-
-  private marcarGiroSesion(clienteId: number): void {
-    const ids = new Set(this.clientesConGiroSesion());
-    ids.add(clienteId);
-    sessionStorage.setItem(this.claveGirosSesion, JSON.stringify([...ids]));
   }
 
   textoWhatsApp(c: CodigoPremio): string {
