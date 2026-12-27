@@ -1,5 +1,5 @@
-<ion-header [translucent]="true">
-  <ion-toolbar>
+<ion-header class="inicio-header" [translucent]="true">
+  <ion-toolbar class="inicio-toolbar">
     <ion-buttons slot="start">
       <button type="button" class="menu-boton" (click)="abrirMenu()" aria-label="Abrir menú">
         <ion-icon name="menu-outline" aria-hidden="true"></ion-icon>
@@ -7,15 +7,18 @@
     </ion-buttons>
     <ion-title>PerfumesControl</ion-title>
   </ion-toolbar>
+  <svg class="inicio-curva" viewBox="0 0 260 78" aria-hidden="true" focusable="false">
+    <path d="M8 54 C 70 58, 96 18, 148 22 S 214 48, 256 8" fill="none" stroke="#f1d49b" stroke-width="1.8" stroke-linecap="round"/>
+  </svg>
 </ion-header>
 
-<ion-content [fullscreen]="true">
-  <div class="contenedor">
+<ion-content class="inicio-content" [fullscreen]="true">
+  <div class="contenedor inicio-pagina">
 
-    <div class="encabezado">
+    <div class="inicio-hero">
       <p class="subtitulo">Mi negocio</p>
       <h1>Resumen general</h1>
-      <p>Ventas, cobros, inventario y diezmo en un solo vistazo.</p>
+      <p>Ventas, cobros e inventario</p>
     </div>
 
     <div class="pc-loading" *ngIf="cargando">
@@ -28,58 +31,86 @@
     </p>
 
     <ng-container *ngIf="!cargando && !error && resumen as r">
-      <div class="tarjetas" animate.enter="pc-panel-entra">
-        <div class="tarjeta tono-violeta">
-          <div class="tarjeta-top">
-            <ion-icon name="cash-outline" aria-hidden="true"></ion-icon>
+      <article class="inicio-hoy" animate.enter="pc-panel-entra">
+        <div class="inicio-hoy-item">
+          <span class="inicio-icono" aria-hidden="true">
+            <ion-icon name="bag-handle-outline"></ion-icon>
+          </span>
+          <div class="inicio-hoy-datos">
             <span>Ventas de hoy</span>
+            <strong>{{ formatoMXN(r.ventas_hoy_centavos) }}</strong>
           </div>
-          <strong>{{ formatoMXN(r.ventas_hoy_centavos) }}</strong>
         </div>
-
-        <div class="tarjeta tono-cyan">
-          <div class="tarjeta-top">
-            <ion-icon name="wallet-outline" aria-hidden="true"></ion-icon>
+        <span class="inicio-hoy-sep" aria-hidden="true"></span>
+        <div class="inicio-hoy-item">
+          <span class="inicio-icono" aria-hidden="true">
+            <ion-icon name="wallet-outline"></ion-icon>
+          </span>
+          <div class="inicio-hoy-datos">
             <span>Cobros de hoy</span>
+            <strong>{{ formatoMXN(r.cobros_hoy_centavos) }}</strong>
           </div>
-          <strong>{{ formatoMXN(r.cobros_hoy_centavos) }}</strong>
         </div>
+      </article>
 
-        <div class="tarjeta tono-amber">
-          <div class="tarjeta-top">
-            <ion-icon name="time-outline" aria-hidden="true"></ion-icon>
+      <div class="inicio-kpis" animate.enter="pc-panel-entra">
+        <article class="inicio-kpi inicio-kpi-saldo">
+          <span class="inicio-icono" aria-hidden="true">
+            <ion-icon name="time-outline"></ion-icon>
+          </span>
+          <div class="inicio-kpi-datos">
             <span>Saldo por cobrar</span>
+            <strong>{{ formatoMXN(r.saldo_por_cobrar_centavos) }}</strong>
           </div>
-          <strong>{{ formatoMXN(r.saldo_por_cobrar_centavos) }}</strong>
-        </div>
+        </article>
 
-        <div class="tarjeta tono-verde">
-          <div class="tarjeta-top">
-            <ion-icon name="cube-outline" aria-hidden="true"></ion-icon>
+        <article class="inicio-kpi inicio-kpi-stock">
+          <span class="inicio-icono" aria-hidden="true">
+            <ion-icon name="cube-outline"></ion-icon>
+          </span>
+          <div class="inicio-kpi-datos">
             <span>Inventario actual</span>
+            <strong>{{ textoInventario(r.inventario_unidades) }}</strong>
           </div>
-          <strong>{{ textoInventario(r.inventario_unidades) }}</strong>
-        </div>
+        </article>
       </div>
 
-      <a class="tarjeta tarjeta-diezmo tono-oro" routerLink="/diezmo-historial">
-        <div class="tarjeta-top">
-          <ion-icon name="ribbon-outline" aria-hidden="true"></ion-icon>
-          <span>Diezmo de esta semana</span>
+      <a class="inicio-diezmo" routerLink="/diezmo-historial" animate.enter="pc-panel-entra">
+        <div class="inicio-diezmo-cuerpo">
+          <div class="inicio-diezmo-titulo">
+            <span class="inicio-icono" aria-hidden="true">
+              <ion-icon name="ribbon-outline"></ion-icon>
+            </span>
+            <span>Diezmo de esta semana</span>
+          </div>
+          <strong>{{ formatoMXN(r.diezmo_semana_centavos) }}</strong>
+          <small>
+            Base: {{ formatoMXN(r.ventas_semana_centavos) }}
+            · {{ r.diezmo_semana_inicio }} → {{ r.diezmo_semana_fin }}
+          </small>
+          <em>
+            Ver historial de diezmos
+            <span aria-hidden="true">→</span>
+          </em>
         </div>
-        <strong>{{ formatoMXN(r.diezmo_semana_centavos) }}</strong>
-        <small>
-          Base: {{ formatoMXN(r.ventas_semana_centavos) }}
-          · {{ r.diezmo_semana_inicio }} → {{ r.diezmo_semana_fin }}
-        </small>
-        <em>Ver historial de diezmos</em>
+        <img class="inicio-perfume"
+          src="assets/branding/luxury-gold/frasco_ambar_luxury_gold.png"
+          alt=""
+          aria-hidden="true"
+          width="96"
+          height="87"
+          decoding="async">
       </a>
 
-      <div class="seccion rentabilidad-seccion">
-        <div class="rentabilidad-cabeza">
-          <div class="tarjeta-top seccion-titulo">
-            <ion-icon name="trending-up-outline" aria-hidden="true"></ion-icon>
+      <section class="inicio-rentabilidad rentabilidad-seccion">
+        <div class="inicio-rentabilidad-cabeza rentabilidad-cabeza">
+          <div class="inicio-rentabilidad-titulo">
+            <span class="inicio-rentabilidad-linea" aria-hidden="true"></span>
+            <svg class="inicio-rentabilidad-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M4 19V9m6 10V5m6 14v-7m6 7V8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
             <h2>Rentabilidad</h2>
+            <span class="inicio-rentabilidad-linea" aria-hidden="true"></span>
           </div>
           <div class="ruleta-ayuda-ancla rentabilidad-ayuda">
             <button type="button" class="ruleta-ayuda-boton"
@@ -100,17 +131,23 @@
             </div>
           </div>
         </div>
-        <div class="resumen">
-          <div>
+        <div class="inicio-rentabilidad-card">
+          <div class="inicio-rentabilidad-fila">
+            <span class="inicio-icono" aria-hidden="true">
+              <ion-icon name="cash-outline"></ion-icon>
+            </span>
             <span>Ganancia bruta de ventas</span>
             <strong>{{ formatoMXN(r.ganancia_bruta_ventas_centavos) }}</strong>
           </div>
-          <div>
+          <div class="inicio-rentabilidad-fila">
+            <span class="inicio-icono" aria-hidden="true">
+              <ion-icon name="trending-up-outline"></ion-icon>
+            </span>
             <span>Ganancia potencial del inventario</span>
-            <strong>{{ formatoMXN(r.ganancia_potencial_inventario_centavos) }}</strong>
+            <strong class="inicio-ganancia-potencial">{{ formatoMXN(r.ganancia_potencial_inventario_centavos) }}</strong>
           </div>
         </div>
-      </div>
+      </section>
       <button type="button" class="ruleta-ayuda-capa" *ngIf="ayudaAbierta"
         aria-label="Cerrar ayuda" (click)="cerrarAyuda()"></button>
     </ng-container>
@@ -120,7 +157,13 @@
       <p>No hay datos de resumen disponibles.</p>
     </div>
 
-    <p class="version-app">Versión {{ versionApp }}</p>
+    <p class="version-app inicio-version">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M12 11v6M12 8.2v.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      Versión {{ versionApp }}
+    </p>
   </div>
 </ion-content>
 
